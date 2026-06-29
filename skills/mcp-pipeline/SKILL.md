@@ -3,7 +3,9 @@ name: mcp-pipeline
 description: Orchestrate the full MCP Server generation pipeline — analyze, scaffold, generate, test, build, register, verify
 ---
 
-> 本 skill 的 base dir = 加载时显示的路径；CLI 调用形式为 `node "${SKILL_DIR}/../../cli/bin/mcp-pipeline.js" <subcmd> ...`（${SKILL_DIR} 即本 skill 的 base dir）。
+> 🌐 默认用中文与用户交互和输出（推理、解释、检查点、报告、选项都用中文）；代码、命令、标识符、文件名保持英文。
+
+> 本 skill 的 base dir = 加载时显示的路径；CLI 调用形式为 `node "${SKILL_DIR}/../../cli/bin/mcp-pipeline.js" <subcmd> ...`（${SKILL_DIR} 即本 skill 的 base dir）。若 `${SKILL_DIR}` 未展开，改用 `${CLAUDE_PLUGIN_ROOT}/cli/bin/mcp-pipeline.js`（CLAUDE_PLUGIN_ROOT 即插件根目录，CLI 在 `<根>/cli/bin`，勿加 `../../`）。
 
 # MCP Pipeline
 
@@ -24,7 +26,7 @@ Orchestrate the end-to-end pipeline that transforms a YunOS HDT application into
 The pipeline is a state machine with 8 steps. Each step has a type (deterministic CLI or LLM Skill) and produces artifacts.
 
 ```
-[validate] → [analyze] → (review) → [scaffold] → [generate]
+[validate] → [analyze] → (review) → (curate, optional) → [scaffold] → [generate]
     → (validate_config + wire_check, inline, retried until pass)
     → [test] → (fix if failed) → [build] → [register] → [verify] → [done]
 ```
@@ -55,10 +57,12 @@ If validation fails, report the errors and ask the user to review the analysis.j
 
 In `--step` mode: Pause after this step and ask "Analysis complete. Review analysis.json before continuing? [y/n]"
 
+**Optional:** run `/mcp-curate` to pick which capabilities become tools (writes `.mcp-pipeline/<app>/selection.json`); then scaffold with `--selection .mcp-pipeline/<app>/selection.json` generates only the chosen subset.
+
 ### Step 3: Scaffold (Deterministic — CLI)
 
 ```bash
-node "${SKILL_DIR}/../../cli/bin/mcp-pipeline.js" scaffold .mcp-pipeline/<app>/analysis.json --output ./mcp-<app>
+node "${SKILL_DIR}/../../cli/bin/mcp-pipeline.js" scaffold .mcp-pipeline/<app>/analysis.json --output ./mcp-<app> [--selection .mcp-pipeline/<app>/selection.json]
 ```
 
 Generates the project skeleton with templates and auto-generated files (enums, errors, registry, contract tests, mock adapter tests). **SP-B:** scaffold also deterministically produces the RPC bridge (`src/rpc/*`), the rpc-calling `src/adapters/yunos-adapter.ts` (each method → `rpcCall(op, args)` + map-by-name DTO, **no `throw`**), `src/executors/adb-executor.ts`, the car-side deliverables (`car-side/RpcEngine.ts`, `car-side/manifest-page.json`), and the `adb:` block in `conf/config.yaml`. The host agent creates `rpc/config.json` from scratch in the `generate` step (it is **not** scaffolded).
@@ -77,7 +81,7 @@ node "${SKILL_DIR}/../../cli/bin/mcp-pipeline.js" wire_check rpc/config.json --p
 ```
 
 - `validate_config` — schema conformance + coverage (every capability has a matching `op`) + dispatchable (`constructDbusCall`/`constructNativeCall` runs against sample args without crashing, `${var}` and `stringify` correct).
-- `wire_check` — statically parses the proxy source for the shared `createMethodCallMessage("m") ... funcName: "f"` pattern and compares `constructDbusCall(config[op])` against it.
+- `wire_check` — statically parses the proxy source for the shared `createMethodCallMessage("m") ... funcName: "f"` pattern and compares `constructDbusCall(config[op])` against it. 注意方向：只校验 **proxy→config**（对 proxy 里每个 `funcName` 找 config 对应项）——凭空多写/猜的 config op（`funcName` 不在 proxy 源码里）不会被拦；每个非 `_deferred` 的 op 都必须对应 proxy 里真实存在的 `funcName`，非 RPC 能力用 `config._deferred` 声明。
 
 **If either gate fails:** return to the `/mcp-generate` methodology — read the gate's error, fix the offending `rpc/config.json` entry, and re-run the gate. Retry up to 3 attempts; if still failing after 3, surface the gate errors to the user and stop (do NOT proceed to build). These two gates are inline sub-steps of the `generate` phase, retried until pass (see the note above the steps).
 

@@ -1,10 +1,10 @@
 import { readFileSync } from "fs";
 import { resolve } from "path";
-import { constructDbusCall, constructNativeCall } from "@im/mcp-server-framework";
+import { constructDbusCall, constructNativeCall, normalizeReply } from "@im/mcp-server-framework";
 import type { AnalysisData, ParamDef } from "../types.js";
 import { readState, writeState, createInitialState, updateStep } from "../state/manager.js";
 
-export interface ValidateConfigResult { readonly valid: boolean; readonly errors: readonly string[] }
+export interface ValidateConfigResult { readonly valid: boolean; readonly errors: readonly string[]; readonly deferred: readonly string[] }
 
 export function sampleArgs(params: readonly ParamDef[] | undefined): Record<string, unknown> {
   const out: Record<string, unknown> = {};
@@ -20,9 +20,15 @@ export function sampleArgs(params: readonly ParamDef[] | undefined): Record<stri
 
 export function validateConfig(config: unknown, analysis: AnalysisData): ValidateConfigResult {
   const errors: string[] = [];
-  if (!config || typeof config !== "object") return { valid: false, errors: ["config is not an object"] };
+  if (!config || typeof config !== "object") return { valid: false, errors: ["config is not an object"], deferred: [] };
   const cfg = config as Record<string, unknown>;
+  const deferredRaw = cfg._deferred;
+  const deferred: readonly string[] = deferredRaw && typeof deferredRaw === "object" && !Array.isArray(deferredRaw)
+    ? Object.keys(deferredRaw as Record<string, unknown>)
+    : [];
+  if (analysis.capabilities.length === 0) errors.push("analysis has no capabilities — nothing to wire");
   for (const cap of analysis.capabilities) {
+    if (deferred.includes(cap.id)) continue;
     if (!cfg[cap.id]) errors.push(`missing op for capability: ${cap.id}`);
   }
   for (const cap of analysis.capabilities) {
@@ -30,14 +36,19 @@ export function validateConfig(config: unknown, analysis: AnalysisData): Validat
     if (!spec) continue;
     try {
       const args = sampleArgs(cap.params);
-      if (spec.type === "dbus") constructDbusCall(spec, args);
-      else if (spec.type === "native") constructNativeCall(spec, args);
-      else errors.push(`${cap.id}: unknown spec.type ${spec.type}`);
+      if (spec.type === "dbus") {
+        normalizeReply(spec.reply);  // DESIGN A: validate the reply descriptor shape
+        constructDbusCall(spec, args);
+      } else if (spec.type === "native") {
+        constructNativeCall(spec, args);
+      } else {
+        errors.push(`${cap.id}: unknown spec.type ${spec.type}`);
+      }
     } catch (e) {
       errors.push(`${cap.id}: not dispatchable: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  return { valid: errors.length === 0, errors };
+  return { valid: errors.length === 0, errors, deferred };
 }
 
 export async function validateConfigCommand(args: string[]): Promise<void> {
@@ -50,6 +61,6 @@ export async function validateConfigCommand(args: string[]): Promise<void> {
   let state = readState(appName) ?? createInitialState(appName, resolve(configPath));
   const result = validateConfig(config, analysis);
   try { state = updateStep(state, "validate_config", { status: result.valid ? "completed" : "failed", error: result.valid ? undefined : result.errors.join("\n") }); writeState(state); } catch {}
-  if (result.valid) { process.stdout.write(`Config valid\n`); return; }
+  if (result.valid) { process.stdout.write(`Config valid${result.deferred.length ? ` (${result.deferred.length} deferred: ${result.deferred.join(", ")})` : ""}\n`); return; }
   throw new Error(`Config invalid:\n${result.errors.join("\n")}`);
 }

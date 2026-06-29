@@ -6,6 +6,8 @@ import { registerCommand } from "./commands/register.js";
 import { verifyCommand } from "./commands/verify.js";
 import { validateConfigCommand } from "./commands/validate-config.js";
 import { wireCheckCommand } from "./commands/wire-check.js";
+import { curateCommand } from "./commands/curate.js";
+import { deployCommand } from "./commands/deploy.js";
 
 type CommandHandler = (args: string[]) => Promise<void>;
 
@@ -18,6 +20,8 @@ const COMMANDS: Record<string, CommandHandler> = {
   build: buildCommand,
   register: registerCommand,
   verify: verifyCommand,
+  curate: curateCommand,
+  deploy: deployCommand,
 };
 
 export async function dispatch(argv: string[]): Promise<number> {
@@ -34,6 +38,8 @@ export async function dispatch(argv: string[]): Promise<number> {
     process.stderr.write("  build      Build the MCP Server\n");
     process.stderr.write("  register   Register to gateway config\n");
     process.stderr.write("  verify     Verify connectivity and tool discovery\n");
+  process.stderr.write("  curate     Enumerate MCP-ifiable capabilities\n");
+  process.stderr.write("  deploy     tsc-compile car-side + push config/RpcEngine to device (N13/N14)\n");
     return 1;
   }
 
