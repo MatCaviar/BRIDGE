@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🎛️ CodeAgent @ MCP
+# 🎛️ Code Agent Suite BRIDGE
 
 <img src="assets/bridge.svg" alt="BRIDGE" height="76">
 
@@ -12,11 +12,13 @@
 ![dual-end](https://img.shields.io/badge/ends-Claude%20Code%20%7C%20Codex-7c3aed)
 ![platform](https://img.shields.io/badge/platform-Win%20%7C%20macOS%20%7C%20Linux-339933)
 
+**English** · [简体中文](README.zh-CN.md)
+
 </div>
 
 ---
 
-A Claude Code / Codex plugin — **BRIDGE** (*Building Real-device Interfaces via Deterministic Gated Execution*): agent-driven **skills** carry the methodology, a **deterministic** Node CLI does the heavy lifting, and the host agent drives every step. **No model calls live inside the plugin** — the host agent supplies all judgment, and every generated artifact is byte-for-byte reproducible.
+**BRIDGE** (*Building Real-device Interfaces via Deterministic Gated Execution*): agent-driven **skills** carry the methodology, a **deterministic** Node CLI does the heavy lifting, and the host agent drives every step. **No model calls live inside the plugin** — the host agent supplies all judgment, and every generated artifact is byte-for-byte reproducible.
 
 ## 🧠 How it works
 
@@ -40,7 +42,7 @@ Progress persists in `.mcp-pipeline/<app>/state.json` for resume — `--from`, `
 ```mermaid
 sequenceDiagram
     autonumber
-    participant Agent as 🎛️ host agent
+    participant Agent as 🎛️ host codeAgent
     participant Source as 🧱 app source
     participant CLI as 🛠️ deterministic CLI
     participant Tool as 🧩 MCP tool schemas
@@ -57,6 +59,28 @@ sequenceDiagram
         Agent->>Tool: name ← id · inputSchema ← params · annotations ← safety
     end
     Tool-->>Agent: N tool schemas injected
+```
+
+**The runtime bridge.** Once built, a tool call flows from the upstream agent through the generated server and a deterministic bridge to the real device — the transport is swappable (`adb` / file / socket), and the wire is constructed purely from `rpc/config.json`, so the bridge carries zero app literals.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant Agent as ⚛️ upstream agent
+    participant Server as 📡 MCP server
+    participant Bridge as 🔌 rpc bridge
+    participant Engine as ⚙️ car-side engine
+
+    Agent->>Server: tools/call (name, args)
+    Note over Server: safety-gated tools verify a precondition first (fail-closed)
+    Server->>Bridge: dispatch(tool, args)
+    Bridge->>Bridge: build wire from rpc/config.json
+    Bridge->>Engine: command (adb / file / socket)
+    Engine->>Engine: drive the real app operation
+    Engine-->>Bridge: reply
+    Bridge->>Bridge: parse reply → tool return shape
+    Bridge-->>Server: typed result
+    Server-->>Agent: tool result
 ```
 
 ## 📦 Deliverables
@@ -184,8 +208,8 @@ Verify the installed version:
 
 The generated server drives the car over an adb / file bridge. Before a real device responds:
 
-1. **Colleague** builds + installs the car-side `RpcEngine.ts` and registers the `page://<app>.yunos.com/rpcagent` manifest page — both emitted under `car-side/`.
-2. **`adb -host`** reachability to the YunOS device.
+1. **Colleague** builds + installs the car-side `RpcEngine.ts` and registers the `page://<app>/rpcagent` manifest page — both emitted under `car-side/`.
+2. **`adb -host`** reachability to the device.
 3. **ZebraAlfred** keep-alive (or equivalent) — otherwise the device sleeps and sendlink intermittently returns exit `-1`.
 
 No device handy? Local verification always works: `mcp-pipeline verify --dir <server>` (install + tsc + tool responsiveness + bridge readiness).
@@ -226,5 +250,5 @@ node scripts/check-manifests.js             # claude / codex manifest drift guar
 MIT — see [LICENSE](LICENSE). `tools/adb/` bundles Google's adb under its own terms.
 
 <div align="center">
-<sub>CodeAgent @ MCP · BRIDGE — built by Tongji University &amp; IM · controllable MCP for the YunOS cockpit</sub>
+<sub>Code Agent Suite BRIDGE — built by Tongji University &amp; IM · controllable code generation for the cockpit</sub>
 </div>
