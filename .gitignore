@@ -44,3 +44,5 @@ cmd.json
 .zcode/
 tmp/
 viz/.cmd.json
+
+all.bat
