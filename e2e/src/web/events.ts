@@ -21,6 +21,9 @@ export interface ToolsDiscoveredEvent {
     readonly name: string;
     readonly qualifiedName: string;
     readonly description: string;
+    readonly inputSchema: Record<string, unknown>;
+    readonly annotations?: Readonly<Record<string, unknown>>;
+    readonly safetyLevel: "readonly" | "normal";
   }>;
 }
 
@@ -28,7 +31,7 @@ export interface SystemPromptEvent {
   readonly type: "system_prompt";
   readonly timestamp: string;
   readonly content: string;
-  readonly source: "config" | "mcp_server" | "fallback";
+  readonly source: "config" | "fallback";
 }
 
 export interface TurnStartedEvent {
@@ -52,6 +55,8 @@ export interface LlmResponseEvent {
   readonly timestamp: string;
   readonly turn: number;
   readonly text: string;
+  /** 当轮思考/推理全文(reasoning_content), 无则为空串 */
+  readonly thinking?: string;
   readonly stopReason: string;
   readonly usage: { readonly inputTokens: number; readonly outputTokens: number };
   /** Wall-clock ms from llm_request to this response. */
@@ -76,6 +81,8 @@ export interface ToolCallCompletedEvent {
   readonly serverName: string;
   readonly toolName: string;
   readonly resultPreview: string;
+  /** 完整结果(不截断) — cockpit 全量展示用 */
+  readonly resultFull: string;
   /** Wall-clock ms from tool_call_started to this event. */
   readonly durationMs: number;
 }

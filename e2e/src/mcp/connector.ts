@@ -25,7 +25,7 @@ interface McpToolResultContent {
  * Typical lifecycle:
  *   1. Construct with server configs.
  *   2. `connectAll()` to discover available tools.
- *   3. `executeTool()` / `fetchPrompt()` to invoke operations.
+ *   3. `executeTool()` to invoke operations.
  *   4. `disconnect()` to clean up.
  */
 export class McpConnector {
@@ -120,71 +120,18 @@ export class McpConnector {
         .filter((item) => item.type === "text" && typeof item.text === "string")
         .map((item) => item.text as string);
 
-      return textParts.length > 0 ? textParts.join("\n") : null;
+      const text = textParts.length > 0 ? textParts.join("\n") : null;
+
+      // 工具执行错误(isError)必须向上抛 — 否则上游 LLM 与 cockpit 状态面板会把
+      // 错误文本误判为成功(如 "Error: no adb device" 被当作车机可达)
+      if ((result as { isError?: boolean }).isError) {
+        throw new Error(text ?? `tool "${toolName}" failed`);
+      }
+
+      return text;
     } finally {
       await this.closeClient(client, serverName);
     }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Prompt fetching
-  // ---------------------------------------------------------------------------
-
-  /**
-   * Fetch a named prompt from any connected MCP server.
-   *
-   * Iterates through configured servers and returns the first match. Returns
-   * `null` if no server exposes the requested prompt.
-   */
-  async fetchPrompt(promptName: string): Promise<string | null> {
-    for (const config of this.serverConfigs) {
-      try {
-        const client = await this.createEphemeralClient(config);
-        try {
-          const promptsResult = await client.listPrompts();
-          const promptList = promptsResult?.prompts ?? [];
-
-          const match = promptList.find(
-            (p: { name: string }) => p.name === promptName,
-          );
-          if (!match) {
-            continue;
-          }
-
-          const promptResult = await client.getPrompt({ name: promptName, arguments: {} });
-          const messages = promptResult?.messages ?? [];
-
-          const textParts = messages
-            .filter(
-              (m: { content?: { type?: string } }) =>
-                m.content?.type === "text",
-            )
-            .map(
-              (m: { content: { type: string; text?: string } }) =>
-                (m.content as { type: string; text: string }).text,
-            );
-
-          if (textParts.length > 0) {
-            process.stderr.write(
-              `[mcp-connector] Fetched prompt "${promptName}" from server "${config.name}"\n`,
-            );
-            return textParts.join("\n");
-          }
-        } finally {
-          await this.closeClient(client, config.name);
-        }
-      } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error);
-        process.stderr.write(
-          `[mcp-connector] Error fetching prompt "${promptName}" from "${config.name}": ${message}\n`,
-        );
-      }
-    }
-
-    process.stderr.write(
-      `[mcp-connector] Prompt "${promptName}" not found on any server\n`,
-    );
-    return null;
   }
 
   // ---------------------------------------------------------------------------
@@ -216,7 +163,7 @@ export class McpConnector {
       const rawTools = result?.tools ?? [];
 
       return rawTools.map(
-        (tool: { name: string; description?: string; inputSchema?: Record<string, unknown> }) => {
+        (tool: { name: string; description?: string; inputSchema?: Record<string, unknown>; annotations?: Record<string, unknown> }) => {
           const qualifiedName = `${config.name}.${tool.name}`;
           return Object.freeze({
             serverName: config.name,
@@ -224,6 +171,7 @@ export class McpConnector {
             qualifiedName,
             description: tool.description ?? "",
             inputSchema: tool.inputSchema ?? { type: "object", properties: {} },
+            annotations: tool.annotations,
           }) satisfies McpToolDef;
         },
       );
@@ -248,9 +196,14 @@ export class McpConnector {
       );
     }
 
+    const bridgeEnv = Object.fromEntries(
+      Object.entries(process.env).filter(([key, value]) => key.startsWith("BRIDGE_") && value !== undefined),
+    ) as Record<string, string>;
     const transport = new StdioClientTransport({
       command: config.command,
       args: config.args ?? [],
+      cwd: config.cwd,
+      env: { ...bridgeEnv, ...config.env },
     });
 
     const client = new Client(

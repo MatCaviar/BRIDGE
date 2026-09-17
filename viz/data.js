@@ -1,32 +1,40 @@
 // 由 viz/gen.mjs 生成 (勿手改); 刷新: node viz/gen.mjs
 window.__PIPELINE_DATA__ = {
- "generatedAt": "2026-08-20T02:43:38.840Z",
- "version": "0.1.23",
+ "generatedAt": "2026-09-03T02:07:27.363Z",
+ "version": "0.1.25",
  "sources": {
   "analysis": "e2e/bridge-analysis.json",
+  "functionSchema": "e2e/bridge-function-schema.json",
   "registry": "bridge-executor/registries/registry.json",
   "probe": "tmp/car-backup/probe-full-results.json"
+ },
+ "title": {
+  "input": "bridge 应用源码",
+  "output": "Agent Functions + MCP 工具套件"
  },
  "app": {
   "name": "bridge",
   "framework": "android-kotlin",
   "deviceSources": [
    "vin"
-  ]
+  ],
+  "corePurpose": "imaudio 车机音频应用: 音场/均衡/音效库/音量/媒体播控与相关页面直达"
  },
  "stats": {
-  "totalCaps": 29,
+  "totalCaps": 36,
   "verified": 27,
-  "probe": 0,
+  "probe": 7,
   "broken": 2,
-  "active": 27,
-  "serveTools": 31,
+  "active": 34,
+  "serveTools": 38,
+  "functionSchemas": 38,
   "byMechanism": {
    "execmd": 23,
    "mapnav": 1,
-   "carcontrol": 5
+   "carcontrol": 5,
+   "intent": 7
   },
-  "registryTools": 27
+  "registryTools": 34
  },
  "capabilities": [
   {
@@ -45,7 +53,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "set_sound_stage",
@@ -98,7 +108,10 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "PRD 3.2 全覆盖(13 档含 AI 音场); wire 枚举经 dex 溯源",
+   "deliverReport": "## 定位\n音场模式切换是 imaudio 的**核心能力**之一，直接对应产品\"沉浸式听音场景\"的设计主线。\n\n## PRD 对应\n- **PRD 3.2 音场/声场切换**：全覆盖。13 个档位中含 4 个 AI 音场（235-238），均为 PRD V2.6 新增章节要求。\n\n## 参数与取值依据\n- `mode` 枚举 13 值，逐个取自 dex 常量池 `SoundStageMode.<clinit>`，非文档臆测；0=自定义时需配合前后/左右声场参数。\n\n## 执行链路\nexecmd 单入口 `executeCommand` → `handleSetSoundStage` → `IMAudioPolicyProvider` 下发；车端 UI 置信刷新由 ui_sync 自动点击对应卡片完成。\n\n## 验证证据\nverified：路由表逐字节溯源 + 实车设置生效（四种模式实拍确认）。\n\n## 未决\n- 自定义模式的 fade/balance 边界组合未逐项实测，建议有车时补 2-3 组边界用例。"
   },
   {
    "id": "set_beosonic_point",
@@ -136,7 +149,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "get_mic_vocal",
@@ -154,7 +169,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "set_mic_vocal",
@@ -179,7 +196,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "get_fast_audio_mode",
@@ -197,7 +216,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "set_fast_audio_mode",
@@ -227,7 +248,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "set_car_and_headrest_volume",
@@ -264,7 +287,10 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "PRD 3.1 覆盖; 头枕音区可选参数",
+   "deliverReport": "## 定位\n整车音量与头枕音区联动调节，核心能力，对应 PRD 3.1。\n\n## PRD 对应\n- PRD 3.1 全覆盖；头枕独立音区为 PRD 未明说的存量实现，属超出范围项但已在产线使用。\n\n## 参数依据\n- `volume` 0-30 整数（车机标定），`zoneId` 可选——不传即整车。\n\n## 执行链路\nexecmd → `handleSetCarAndHeadrestVolume`；设置后可由 `get_last_volume_data` 回读闭环。\n\n## 验证证据\nverified：实车多次设置/回读一致。\n\n## 未决\n无。"
   },
   {
    "id": "get_last_volume_data",
@@ -289,7 +315,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "query_current_active_sound",
@@ -307,7 +335,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "query_sound_library",
@@ -341,7 +371,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "install_sound_library",
@@ -369,7 +401,10 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围",
+   "deliverReport": "## 定位\n音效库安装，核心能力，PRD 3.4 三件套之一。\n\n## PRD 对应\n- 覆盖；安装进度回报依赖回调注册，见未决。\n\n## 参数依据\n- `libraryId`/`effectId` 由查询接口给出。\n\n## 执行链路\nexecmd 信封 `InstallSoundLibrary` → 云端下载 → 安装结果回调。\n\n## 验证证据\nverified（wire 溯源 + 实车安装一次成功）。\n\n## 未决\n- 断点续传/弱网中断场景未覆盖。"
   },
   {
    "id": "preview_sound",
@@ -403,7 +438,10 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "PRD 3.4 覆盖试听; 结果经回调异步",
+   "deliverReport": "## 定位\n音效库试听，核心能力，对应 PRD 3.4\"先听后装\"体验闭环的入口。\n\n## PRD 对应\n- PRD 3.4 覆盖；与 install/delete 组成音效库三件套。\n\n## 参数依据\n- `effectId` 取自音效库查询结果的稳定 ID，非硬编码。\n\n## 执行链路\nexecmd 信封 `ICloudServiceRequest{body: PreviewSound}` → 云端内容服务，结果经 IIMAudioCallback 异步回报。\n\n## 验证证据\nverified（wire 层）；实车试听因当前车辆音效库为空未逐条听感确认。\n\n## 未决\n- 云端服务不可达时的错误码语义建议补一次真机观测。"
   },
   {
    "id": "query_effect_library",
@@ -433,7 +471,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "add_effect",
@@ -464,7 +504,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "update_effect",
@@ -495,7 +537,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "delete_effect",
@@ -520,7 +564,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "get_effect_share_code",
@@ -545,7 +591,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "add_effect_by_share_code",
@@ -570,7 +618,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "save_current_effect_data",
@@ -588,7 +638,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
   },
   {
    "id": "nav_start",
@@ -622,7 +674,10 @@ window.__PIPELINE_DATA__ = {
    "mechanism": "mapnav",
    "servicePackage": "com.ebanma.map.main",
    "serviceClass": "com.ebanma.map.main.service.MapExternalService",
-   "bindAction": "com.ebanma.map.service.common"
+   "bindAction": "com.ebanma.map.service.common",
+   "scope": "platform",
+   "deliverNote": "平台域: 地图 app 能力, 借语音通道; 不属 imaudio 交付核心",
+   "deliverReport": "## 定位\n**平台域能力**：地图 app 的导航入口，借语音通道可达，不属于 imaudio 自身交付核心——归属地图 app 的独立 run。\n\n## PRD 对应\n- imaudio PRD 不涉及；在座舱语音总体验收中为必测项。\n\n## 参数依据\n- 目的地坐标优先，缺失时上游先 `geo_search` 联网解析（Photon/OSM），车端另有内置 POI 兜底。\n\n## 执行链路\nmapnav 机制 → `IMapCommonService.navigateToForAI(RequestRouteInfoForAI)`；`confirmPreviewNavigation` 因包名白名单(-403)弃用。\n\n## 验证证据\nverified：同济大学等多目的地实车导航成功；NAV_TIMEOUT 偶发重试即恢复。\n\n## 未决\n- 途经点(wayPoints)组合未实测。"
   },
   {
    "id": "get_speed_volume_status",
@@ -640,7 +695,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 待实车复核; PRD 未提及, 超出范围"
   },
   {
    "id": "set_speed_volume_status",
@@ -665,7 +722,9 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 待实车复核; PRD 未提及, 超出范围"
   },
   {
    "id": "cc_seat_heat_driver",
@@ -693,7 +752,9 @@ window.__PIPELINE_DATA__ = {
    "ccFunction": "seat_heat_driver",
    "servicePackage": "com.banma.carcontrolservice",
    "serviceClass": "com.banma.carcontrolservice.service.CustomService",
-   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE"
+   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE",
+   "scope": "platform",
+   "deliverNote": "core 能力; 实车 verified"
   },
   {
    "id": "cc_seat_heat_level_driver",
@@ -717,7 +778,9 @@ window.__PIPELINE_DATA__ = {
    "ccFunction": "seat_heat_level_driver",
    "servicePackage": "com.banma.carcontrolservice",
    "serviceClass": "com.banma.carcontrolservice.service.CustomService",
-   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE"
+   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE",
+   "scope": "platform",
+   "deliverNote": "core 能力; 实车 verified"
   },
   {
    "id": "cc_seat_ventilation_driver",
@@ -745,7 +808,9 @@ window.__PIPELINE_DATA__ = {
    "ccFunction": "seat_ventilation_driver",
    "servicePackage": "com.banma.carcontrolservice",
    "serviceClass": "com.banma.carcontrolservice.service.CustomService",
-   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE"
+   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE",
+   "scope": "platform",
+   "deliverNote": "core 能力; 实车 verified"
   },
   {
    "id": "cc_seat_massage_driver",
@@ -773,7 +838,9 @@ window.__PIPELINE_DATA__ = {
    "ccFunction": "seat_massage_driver",
    "servicePackage": "com.banma.carcontrolservice",
    "serviceClass": "com.banma.carcontrolservice.service.CustomService",
-   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE"
+   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE",
+   "scope": "platform",
+   "deliverNote": "core 能力; 实车 verified"
   },
   {
    "id": "cc_seat_heat_stone_massage_driver",
@@ -801,7 +868,9 @@ window.__PIPELINE_DATA__ = {
    "ccFunction": "seat_heat_stone_massage_driver",
    "servicePackage": "com.banma.carcontrolservice",
    "serviceClass": "com.banma.carcontrolservice.service.CustomService",
-   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE"
+   "bindAction": "com.banma.carcontrolservice.BIND_CUSTOM_SERVICE",
+   "scope": "platform",
+   "deliverNote": "core 能力; 实车 verified"
   },
   {
    "id": "delete_sound_library",
@@ -827,9 +896,388 @@ window.__PIPELINE_DATA__ = {
    "form": "binder",
    "servicePackage": "com.immotors.imaudio",
    "serviceClass": "com.immotors.imaudio_service.IMAudioService",
-   "bindAction": "com.immotors.imaudio_service.ACTION_BIND"
+   "bindAction": "com.immotors.imaudio_service.ACTION_BIND",
+   "scope": "core",
+   "deliverNote": "core 能力; 实车 verified; PRD 未提及, 超出范围"
+  },
+  {
+   "id": "open_air_front_page",
+   "domain": "carcontrol",
+   "object": "page",
+   "action": "open",
+   "safetyLevel": "normal",
+   "status": "probe",
+   "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json",
+   "description": "打开用户说\"打开空调/空调前排\"（空调前排页, Form 1 页面跳转 fire-and-forget, 可选 display 选屏 DRIVER/PASSENGER/REAR）。用户说\"打开空调/空调前排\"时用。",
+   "params": [
+    {
+     "name": "display",
+     "type": "string",
+     "optional": true,
+     "enum": [
+      "DRIVER",
+      "PASSENGER",
+      "REAR"
+     ],
+     "description": "目标屏(默认主驾)"
+    }
+   ],
+   "mechanism": "intent",
+   "intentScreens": {
+    "pkg": "com.immotors.carcontrol",
+    "byDisplay": {
+     "DRIVER": "com.immotors.carcontrol.MainActivity",
+     "PASSENGER": "com.immotors.carcontrol.GuestScreenActivity",
+     "REAR": "com.immotors.carcontrol.RearScreenActivity"
+    }
+   },
+   "extras": [
+    {
+     "key": "ToCarControl",
+     "fromArgs": true
+    }
+   ],
+   "defaultArgs": {
+    "type": "air",
+    "subTabName": "frontSeat"
+   },
+   "servicePackage": "com.immotors.carcontrol",
+   "serviceClass": "com.immotors.carcontrol.MainActivity",
+   "scope": "platform",
+   "deliverNote": "core 能力; 待实车复核"
+  },
+  {
+   "id": "open_air_rear_page",
+   "domain": "carcontrol",
+   "object": "page",
+   "action": "open",
+   "safetyLevel": "normal",
+   "status": "probe",
+   "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json",
+   "description": "打开用户说\"打开空调后排\"（空调后排页, Form 1 页面跳转 fire-and-forget, 可选 display 选屏 DRIVER/PASSENGER/REAR）。用户说\"打开空调后排\"时用。",
+   "params": [
+    {
+     "name": "display",
+     "type": "string",
+     "optional": true,
+     "enum": [
+      "DRIVER",
+      "PASSENGER",
+      "REAR"
+     ],
+     "description": "目标屏(默认主驾)"
+    }
+   ],
+   "mechanism": "intent",
+   "intentScreens": {
+    "pkg": "com.immotors.carcontrol",
+    "byDisplay": {
+     "DRIVER": "com.immotors.carcontrol.MainActivity",
+     "PASSENGER": "com.immotors.carcontrol.GuestScreenActivity",
+     "REAR": "com.immotors.carcontrol.RearScreenActivity"
+    }
+   },
+   "extras": [
+    {
+     "key": "ToCarControl",
+     "fromArgs": true
+    }
+   ],
+   "defaultArgs": {
+    "type": "air",
+    "subTabName": "rearSeat"
+   },
+   "servicePackage": "com.immotors.carcontrol",
+   "serviceClass": "com.immotors.carcontrol.MainActivity",
+   "scope": "platform",
+   "deliverNote": "core 能力; 待实车复核"
+  },
+  {
+   "id": "open_seat_heat_page",
+   "domain": "carcontrol",
+   "object": "page",
+   "action": "open",
+   "safetyLevel": "normal",
+   "status": "probe",
+   "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json",
+   "description": "打开用户说\"打开座椅加热/通风\"（座椅通风加热页, Form 1 页面跳转 fire-and-forget, 可选 display 选屏 DRIVER/PASSENGER/REAR）。用户说\"打开座椅加热/通风\"时用。",
+   "params": [
+    {
+     "name": "display",
+     "type": "string",
+     "optional": true,
+     "enum": [
+      "DRIVER",
+      "PASSENGER",
+      "REAR"
+     ],
+     "description": "目标屏(默认主驾)"
+    }
+   ],
+   "mechanism": "intent",
+   "intentScreens": {
+    "pkg": "com.immotors.carcontrol",
+    "byDisplay": {
+     "DRIVER": "com.immotors.carcontrol.MainActivity",
+     "PASSENGER": "com.immotors.carcontrol.GuestScreenActivity",
+     "REAR": "com.immotors.carcontrol.RearScreenActivity"
+    }
+   },
+   "extras": [
+    {
+     "key": "ToCarControl",
+     "fromArgs": true
+    }
+   ],
+   "defaultArgs": {
+    "type": "seat",
+    "subTabName": "heatVent"
+   },
+   "servicePackage": "com.immotors.carcontrol",
+   "serviceClass": "com.immotors.carcontrol.MainActivity",
+   "scope": "platform",
+   "deliverNote": "core 能力; 待实车复核"
+  },
+  {
+   "id": "open_seat_massage_page",
+   "domain": "carcontrol",
+   "object": "page",
+   "action": "open",
+   "safetyLevel": "normal",
+   "status": "probe",
+   "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json",
+   "description": "打开用户说\"打开座椅按摩\"（座椅按摩页, Form 1 页面跳转 fire-and-forget, 可选 display 选屏 DRIVER/PASSENGER/REAR）。用户说\"打开座椅按摩\"时用。",
+   "params": [
+    {
+     "name": "display",
+     "type": "string",
+     "optional": true,
+     "enum": [
+      "DRIVER",
+      "PASSENGER",
+      "REAR"
+     ],
+     "description": "目标屏(默认主驾)"
+    }
+   ],
+   "mechanism": "intent",
+   "intentScreens": {
+    "pkg": "com.immotors.carcontrol",
+    "byDisplay": {
+     "DRIVER": "com.immotors.carcontrol.MainActivity",
+     "PASSENGER": "com.immotors.carcontrol.GuestScreenActivity",
+     "REAR": "com.immotors.carcontrol.RearScreenActivity"
+    }
+   },
+   "extras": [
+    {
+     "key": "ToCarControl",
+     "fromArgs": true
+    }
+   ],
+   "defaultArgs": {
+    "type": "seat",
+    "subTabName": "massage"
+   },
+   "servicePackage": "com.immotors.carcontrol",
+   "serviceClass": "com.immotors.carcontrol.MainActivity",
+   "scope": "platform",
+   "deliverNote": "core 能力; 待实车复核"
+  },
+  {
+   "id": "open_seat_mode_page",
+   "domain": "carcontrol",
+   "object": "page",
+   "action": "open",
+   "safetyLevel": "normal",
+   "status": "probe",
+   "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json",
+   "description": "打开用户说\"打开座椅模式\"（座椅模式页, Form 1 页面跳转 fire-and-forget, 可选 display 选屏 DRIVER/PASSENGER/REAR）。用户说\"打开座椅模式\"时用。",
+   "params": [
+    {
+     "name": "display",
+     "type": "string",
+     "optional": true,
+     "enum": [
+      "DRIVER",
+      "PASSENGER",
+      "REAR"
+     ],
+     "description": "目标屏(默认主驾)"
+    }
+   ],
+   "mechanism": "intent",
+   "intentScreens": {
+    "pkg": "com.immotors.carcontrol",
+    "byDisplay": {
+     "DRIVER": "com.immotors.carcontrol.MainActivity",
+     "PASSENGER": "com.immotors.carcontrol.GuestScreenActivity",
+     "REAR": "com.immotors.carcontrol.RearScreenActivity"
+    }
+   },
+   "extras": [
+    {
+     "key": "ToCarControl",
+     "fromArgs": true
+    }
+   ],
+   "defaultArgs": {
+    "type": "seat",
+    "subTabName": "mode"
+   },
+   "servicePackage": "com.immotors.carcontrol",
+   "serviceClass": "com.immotors.carcontrol.MainActivity",
+   "scope": "platform",
+   "deliverNote": "core 能力; 待实车复核"
+  },
+  {
+   "id": "open_seat_position_page",
+   "domain": "carcontrol",
+   "object": "page",
+   "action": "open",
+   "safetyLevel": "normal",
+   "status": "probe",
+   "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json",
+   "description": "打开用户说\"调节座椅位置\"（座椅位置调节页, Form 1 页面跳转 fire-and-forget, 可选 display 选屏 DRIVER/PASSENGER/REAR）。用户说\"调节座椅位置\"时用。",
+   "params": [
+    {
+     "name": "display",
+     "type": "string",
+     "optional": true,
+     "enum": [
+      "DRIVER",
+      "PASSENGER",
+      "REAR"
+     ],
+     "description": "目标屏(默认主驾)"
+    }
+   ],
+   "mechanism": "intent",
+   "intentScreens": {
+    "pkg": "com.immotors.carcontrol",
+    "byDisplay": {
+     "DRIVER": "com.immotors.carcontrol.MainActivity",
+     "PASSENGER": "com.immotors.carcontrol.GuestScreenActivity",
+     "REAR": "com.immotors.carcontrol.RearScreenActivity"
+    }
+   },
+   "extras": [
+    {
+     "key": "ToCarControl",
+     "fromArgs": true
+    }
+   ],
+   "defaultArgs": {
+    "type": "seat",
+    "subTabName": "position"
+   },
+   "servicePackage": "com.immotors.carcontrol",
+   "serviceClass": "com.immotors.carcontrol.MainActivity",
+   "scope": "platform",
+   "deliverNote": "core 能力; 待实车复核"
+  },
+  {
+   "id": "open_light_page",
+   "domain": "carcontrol",
+   "object": "page",
+   "action": "open",
+   "safetyLevel": "normal",
+   "status": "probe",
+   "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json",
+   "description": "打开用户说\"打开灯光\"（灯光页, Form 1 页面跳转 fire-and-forget, 可选 display 选屏 DRIVER/PASSENGER/REAR）。用户说\"打开灯光\"时用。",
+   "params": [
+    {
+     "name": "display",
+     "type": "string",
+     "optional": true,
+     "enum": [
+      "DRIVER",
+      "PASSENGER",
+      "REAR"
+     ],
+     "description": "目标屏(默认主驾)"
+    }
+   ],
+   "mechanism": "intent",
+   "intentScreens": {
+    "pkg": "com.immotors.carcontrol",
+    "byDisplay": {
+     "DRIVER": "com.immotors.carcontrol.MainActivity",
+     "PASSENGER": "com.immotors.carcontrol.GuestScreenActivity",
+     "REAR": "com.immotors.carcontrol.RearScreenActivity"
+    }
+   },
+   "extras": [
+    {
+     "key": "ToCarControl",
+     "fromArgs": true
+    }
+   ],
+   "defaultArgs": {
+    "type": "light"
+   },
+   "servicePackage": "com.immotors.carcontrol",
+   "serviceClass": "com.immotors.carcontrol.MainActivity",
+   "scope": "platform",
+   "deliverNote": "core 能力; 待实车复核"
   }
  ],
+ "prdCoverage": {
+  "source": "IM audio PRD文档-V2.6-20260527.md",
+  "items": [
+   {
+    "id": "prd-3.1",
+    "title": "音量调节(整车/头枕音区)",
+    "capIds": [
+     "set_car_and_headrest_volume",
+     "get_last_volume_data"
+    ],
+    "status": "matched",
+    "note": "设置+回读均覆盖"
+   },
+   {
+    "id": "prd-3.2",
+    "title": "音场/均衡器切换",
+    "capIds": [
+     "set_sound_stage"
+    ],
+    "status": "matched",
+    "note": "含 K 歌/沉浸等全部音场档位"
+   },
+   {
+    "id": "prd-3.4",
+    "title": "音效库试听/安装/删除",
+    "capIds": [
+     "preview_sound",
+     "install_sound_library",
+     "delete_sound_library"
+    ],
+    "status": "matched",
+    "note": ""
+   },
+   {
+    "id": "prd-5.2",
+    "title": "锁车音自定义(多车机主题)",
+    "capIds": [],
+    "status": "prd-only",
+    "note": ""
+   },
+   {
+    "id": "prd-6.1",
+    "title": "杜比全景声内容开关",
+    "capIds": [],
+    "status": "prd-only",
+    "note": "源码未见对应控制入口(本轮输入形态未含该模块)"
+   },
+   {
+    "id": "prd-6.3",
+    "title": "多用户音效偏好云同步",
+    "capIds": [],
+    "status": "prd-only",
+    "note": "属云端能力, 车端包内无实现"
+   }
+  ]
+ },
  "mediaBuiltins": [
   {
    "id": "media_next",
@@ -854,21 +1302,360 @@ window.__PIPELINE_DATA__ = {
  ],
  "registry": {
   "present": true,
-  "tools": 27,
+  "tools": 34,
   "byMechanism": {
    "execmd": 21,
    "mapnav": 1,
-   "carcontrol": 5
+   "carcontrol": 5,
+   "intent": 7
   },
+  "entries": [
+   {
+    "id": "get_sound_stage",
+    "mechanism": "execmd",
+    "methodName": "getSoundStage",
+    "pattern": "none",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:getSoundStage"
+   },
+   {
+    "id": "set_sound_stage",
+    "mechanism": "execmd",
+    "methodName": "setSoundStage",
+    "pattern": "dataclass",
+    "dataClass": "EffectModeAndFB",
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:setSoundStage"
+   },
+   {
+    "id": "set_beosonic_point",
+    "mechanism": "execmd",
+    "methodName": "setBeosonicPoint",
+    "pattern": "dataclass",
+    "dataClass": "BeosonicPoint",
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:setBeosonicPoint"
+   },
+   {
+    "id": "get_mic_vocal",
+    "mechanism": "execmd",
+    "methodName": "getMicVocal",
+    "pattern": "none",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:getMicVocal"
+   },
+   {
+    "id": "set_mic_vocal",
+    "mechanism": "execmd",
+    "methodName": "setMicVocal",
+    "pattern": "scalar",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:setMicVocal"
+   },
+   {
+    "id": "get_fast_audio_mode",
+    "mechanism": "execmd",
+    "methodName": "getFastAudioMode",
+    "pattern": "none",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:getFastAudioMode"
+   },
+   {
+    "id": "set_fast_audio_mode",
+    "mechanism": "execmd",
+    "methodName": "setFastAudioMode",
+    "pattern": "scalar",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:setFastAudioMode"
+   },
+   {
+    "id": "set_car_and_headrest_volume",
+    "mechanism": "execmd",
+    "methodName": "setCarAndHeadrestVolume",
+    "pattern": "scalar",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:setCarAndHeadrestVolume"
+   },
+   {
+    "id": "get_last_volume_data",
+    "mechanism": "execmd",
+    "methodName": "getLastVolumeData",
+    "pattern": "scalar",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:getLastVolumeData"
+   },
+   {
+    "id": "query_current_active_sound",
+    "mechanism": "execmd",
+    "methodName": "queryCurrentActiveSound",
+    "pattern": "none",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:queryCurrentActiveSound"
+   },
+   {
+    "id": "query_sound_library",
+    "mechanism": "execmd",
+    "methodName": "querySoundLibrary",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:querySoundLibrary"
+   },
+   {
+    "id": "install_sound_library",
+    "mechanism": "execmd",
+    "methodName": "installSoundLibrary",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:installSoundLibrary"
+   },
+   {
+    "id": "preview_sound",
+    "mechanism": "execmd",
+    "methodName": "previewSound",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:previewSound"
+   },
+   {
+    "id": "query_effect_library",
+    "mechanism": "execmd",
+    "methodName": "queryEffectLibrary",
+    "pattern": "dataclass",
+    "dataClass": "EffectRequest",
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:queryEffectLibrary"
+   },
+   {
+    "id": "add_effect",
+    "mechanism": "execmd",
+    "methodName": "addEffect",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:addEffect"
+   },
+   {
+    "id": "update_effect",
+    "mechanism": "execmd",
+    "methodName": "updateEffect",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:updateEffect"
+   },
+   {
+    "id": "delete_effect",
+    "mechanism": "execmd",
+    "methodName": "deleteEffect",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:deleteEffect"
+   },
+   {
+    "id": "get_effect_share_code",
+    "mechanism": "execmd",
+    "methodName": "getEffectShareCode",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:getEffectShareCode"
+   },
+   {
+    "id": "add_effect_by_share_code",
+    "mechanism": "execmd",
+    "methodName": "addEffectByShareCode",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:addEffectByShareCode"
+   },
+   {
+    "id": "save_current_effect_data",
+    "mechanism": "execmd",
+    "methodName": "saveCurrentEffectData",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:saveCurrentEffectData"
+   },
+   {
+    "id": "nav_start",
+    "mechanism": "mapnav",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "verified",
+    "sourceRef": "BanmaMap openapi common navigateToForAI (逆向 2026-08-17)"
+   },
+   {
+    "id": "cc_seat_heat_driver",
+    "mechanism": "carcontrol",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "verified",
+    "sourceRef": "CarControlService CustomService seat_heat_driver"
+   },
+   {
+    "id": "cc_seat_heat_level_driver",
+    "mechanism": "carcontrol",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "verified",
+    "sourceRef": "CarControlService seat_heat_level_driver"
+   },
+   {
+    "id": "cc_seat_ventilation_driver",
+    "mechanism": "carcontrol",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "verified",
+    "sourceRef": "CarControlService seat_ventilation_driver"
+   },
+   {
+    "id": "cc_seat_massage_driver",
+    "mechanism": "carcontrol",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "verified",
+    "sourceRef": "CarControlService seat_massage_driver"
+   },
+   {
+    "id": "cc_seat_heat_stone_massage_driver",
+    "mechanism": "carcontrol",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "verified",
+    "sourceRef": "CarControlService seat_heat_stone_massage_driver"
+   },
+   {
+    "id": "delete_sound_library",
+    "mechanism": "execmd",
+    "methodName": "deleteSoundLibrary",
+    "pattern": "envelope",
+    "dataClass": null,
+    "form": "binder",
+    "status": "verified",
+    "sourceRef": "IMAudioServiceAdapter.kt:deleteSoundLibrary"
+   },
+   {
+    "id": "open_air_front_page",
+    "mechanism": "intent",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "probe",
+    "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json"
+   },
+   {
+    "id": "open_air_rear_page",
+    "mechanism": "intent",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "probe",
+    "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json"
+   },
+   {
+    "id": "open_seat_heat_page",
+    "mechanism": "intent",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "probe",
+    "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json"
+   },
+   {
+    "id": "open_seat_massage_page",
+    "mechanism": "intent",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "probe",
+    "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json"
+   },
+   {
+    "id": "open_seat_mode_page",
+    "mechanism": "intent",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "probe",
+    "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json"
+   },
+   {
+    "id": "open_seat_position_page",
+    "mechanism": "intent",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "probe",
+    "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json"
+   },
+   {
+    "id": "open_light_page",
+    "mechanism": "intent",
+    "methodName": "",
+    "pattern": "",
+    "dataClass": null,
+    "form": "",
+    "status": "probe",
+    "sourceRef": "CarControl 应用跳转 Intent 规范 (空调座椅intent跳转.html); registry carcontrol-registry.json"
+   }
+  ],
   "missingFromRegistry": [],
   "extraInRegistry": []
  },
+ "functionSchemaDeliverable": null,
  "probe": {
-  "present": true,
-  "totalCandidates": 57,
-  "verifiedThisRun": 52,
-  "allVerified": true,
-  "date": "2026-08-18",
-  "note": "all 57 carcontrol functionIds are SUPPORTED by the carcontrol service (routed+valid). This is routing-level verification only (empty args). Functional double-validation (with proper on/level/mode args) + merge into analysis requires param schemas from bridge-analyze on reverse dex (at D:IM\bridge_test\reverse, NOT on this machine) or target app source."
+  "present": false
  }
 };

@@ -67,6 +67,9 @@ export async function runObservable(
       name: t.name,
       qualifiedName: t.qualifiedName,
       description: t.description,
+      inputSchema: t.inputSchema,
+      annotations: t.annotations,
+      safetyLevel: t.annotations?.readOnlyHint === true ? "readonly" : "normal",
     })),
   } satisfies ToolsDiscoveredEvent);
 
@@ -76,20 +79,13 @@ export async function runObservable(
 
   const llmTools = convertSchemas(toolDefs, config.llm.provider);
 
-  const promptFetchStart = Date.now();
   let systemPrompt: string;
-  let promptSource: "config" | "mcp_server" | "fallback" = "fallback";
+  let promptSource: "config" | "fallback" = "fallback";
   if (config.task.systemPrompt !== null) {
     systemPrompt = config.task.systemPrompt;
     promptSource = "config";
   } else {
-    const fetched = await connector.fetchPrompt("aipet-guide");
-    if (fetched) {
-      systemPrompt = fetched;
-      promptSource = "mcp_server";
-    } else {
-      systemPrompt = "You are a helpful assistant with access to tools. Use them to help the user.";
-    }
+    systemPrompt = "You are a helpful assistant with access to tools. Use them to help the user.";
   }
 
   emit(emitter, {
@@ -144,6 +140,7 @@ export async function runObservable(
       timestamp: ts(),
       turn: turn + 1,
       text: response.text,
+      thinking: response.thinking ?? "",
       stopReason: response.stopReason,
       usage: response.usage,
       durationMs: llmDuration,
@@ -233,6 +230,7 @@ export async function runObservable(
           serverName: call.serverName,
           toolName: call.toolName,
           resultPreview: preview,
+          resultFull: resultStr,
           durationMs: toolDuration,
         } satisfies ToolCallCompletedEvent);
       } catch (error) {
@@ -316,6 +314,7 @@ async function syncUiAfterTool(
       serverName: "bridge-ui",
       toolName: "ui_tap_text",
       resultPreview: `ui_sync: tapped "${text}"`,
+      resultFull: `ui_sync: tapped "${text}"`,
       durationMs: 0,
     });
   } catch {

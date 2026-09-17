@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BRIDGE · 源码至 MCP 生成管线（可视化跟随）</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   /* ===== ZZT 蓝色系设计语言（参考 Z-INDUS 报告风） ===== */
   :root {
@@ -17,18 +20,20 @@
     --sans:'Noto Sans SC','PingFang SC','Microsoft YaHei',-apple-system,'Segoe UI',sans-serif;
     --mono:Consolas,'Courier New',monospace;
   }
+
   * { margin:0; padding:0; box-sizing:border-box; }
-  body { font-family:var(--sans); background:var(--bg); color:var(--t1); line-height:1.6; font-size:15px; }
-  .container { max-width:1240px; margin:0 auto; padding:0 2rem 3rem; }
-  code { font-family:var(--mono); font-size:12.5px; background:var(--primary-50); border:1px solid var(--primary-100); padding:0 5px; border-radius:4px; color:var(--primary-700); }
+  html { font-size:17.5px; }
+  body { font-family:var(--sans); background:var(--bg); color:var(--t1); line-height:1.6; font-size:16.5px; }
+  .container { max-width:1620px; margin:0 auto; padding:0 2rem 3rem; }
+  code { font-family:var(--mono); font-size:14px; background:var(--primary-50); border:1px solid var(--primary-100); padding:0 5px; border-radius:4px; color:var(--primary-700); }
 
   /* ===== Header ===== */
   header { background:#fff; border-bottom:1px solid var(--n200); padding:1rem 0 1.1rem; position:relative; overflow:hidden; }
   .deco { position:absolute; inset:0; pointer-events:none; }
-  .header-inner { max-width:1240px; margin:0 auto; padding:0 2rem; position:relative; }
+  .header-inner { max-width:1620px; margin:0 auto; padding:0 2rem; position:relative; }
   .report-meta { display:flex; gap:1.6rem; flex-wrap:wrap; margin-bottom:.45rem; font-size:.92rem; color:var(--t3); }
   .meta-item { display:flex; align-items:center; gap:.42rem; }
-  .meta-item::before { content:''; width:5px; height:5px; background:var(--primary); border-radius:50%; }
+  .meta-item::before { content:none; }
   h1 { font-size:1.72rem; font-weight:700; color:var(--primary); letter-spacing:-.02em; line-height:1.3; }
   .subtitle { font-size:1.02rem; color:var(--primary); margin-top:.3rem; font-weight:500; }
 
@@ -72,8 +77,10 @@
   .pbar-meta { display:flex; justify-content:space-between; font-size:.78rem; color:var(--t3); margin-top:.3rem; }
   .pbar-meta b { color:var(--primary-700); font-family:var(--mono); }
 
+  .plog .hint { color:var(--t3); font-size:.82rem; padding:.4rem .2rem; }
+  .plog .hint code { font-size:.78rem; }
   .plog { margin-top:.9rem; background:var(--n50); border:1px solid var(--n200); border-radius:8px;
-          font-family:var(--mono); font-size:12px; line-height:1.85; padding:.7rem .95rem;
+          font-family:var(--mono); font-size:13.5px; line-height:1.85; padding:.7rem .95rem;
           height:168px; overflow-y:auto; }
   .plog .ts { color:var(--t3); margin-right:.6em; }
   .plog .st { color:var(--primary-600); font-weight:600; }
@@ -82,28 +89,64 @@
 
   /* ===== 主流程（状态机） ===== */
   .flow { display:flex; flex-direction:column; align-items:center; }
-  .fnode { display:flex; gap:13px; width:100%; max-width:780px; background:#fff;
+  .fnode { display:flex; gap:13px; width:100%; max-width:1010px; background:#fff;
            border:1px solid var(--n200); border-radius:10px; padding:12px 15px;
            transition:opacity .4s, border-color .4s, box-shadow .4s; position:relative; }
   .fnode.pending { opacity:.48; filter:grayscale(.75); }
   .fnode.active { border-color:var(--primary-500); box-shadow:0 0 0 3px var(--primary-100); opacity:1; filter:none; }
   .fnode.done { border-color:var(--n200); opacity:1; filter:none; }
-  .fico { width:44px; height:44px; color:var(--primary-600); flex:none; margin-top:2px; }
+  .fico { width:44px; height:44px; color:var(--primary-500); flex:none; margin-top:2px; }
   .fnode.pending .fico { color:var(--n400); }
   .fico svg { width:100%; height:100%; }
+  /* ── 节点图标: 蓝底白部件(状态小球同族) + 部件微动画 ── */
+  .fico svg.tile { animation: tile-breathe 3.8s ease-in-out infinite; transform-origin:center; }
+  .fico .tile, .fico [class] { transform-box: fill-box; }
+  [data-stage="n2"] .fico svg.tile { animation-delay: .5s; }
+  [data-stage="n3"] .fico svg.tile { animation-delay: 1s; }
+  [data-stage="n4a"] .fico svg.tile { animation-delay: 1.5s; }
+  [data-stage="n4b"] .fico svg.tile { animation-delay: 2s; }
+  [data-stage="n5"] .fico svg.tile { animation-delay: 2.5s; }
+  [data-stage="n6"] .fico svg.tile { animation-delay: 3s; }
+  /* 部件微动画: 语义化(扫描/翻动/闪光/跳动/旋转/摆针), 各自节奏 */
+  .fico .scan { animation: ico-scan 2.1s ease-in-out infinite; }
+  .fico .ln { animation: ico-wave 2.9s ease-in-out infinite; }
+  .fico .spark { animation: ico-pulse 1.7s ease-in-out infinite; }
+  .fico .beam { animation: ico-beam 2.2s ease-in-out infinite; }
+  .fico .card { animation: ico-pop 3.1s ease-in-out infinite; }
+  .fico .card:nth-of-type(2) { animation-delay: 1s; }
+  .fico .card:nth-of-type(3) { animation-delay: 2s; }
+  .fico .gear { animation: ico-spin 9s linear infinite; transform-origin: 24px 24px; }
+  .fico .needle { animation: ico-swing 2.5s ease-in-out infinite; transform-origin: 24.2px 30.5px; }
+  @keyframes tile-breathe { 50% { transform: scale(1.05); } }
+  @keyframes ico-scan { 0%,100% { transform: translate(0,0); } 25% { transform: translate(2.6px,-2px); } 60% { transform: translate(-2.4px,1.6px); } }
+  @keyframes ico-wave { 0%,100% { opacity: .95; } 50% { opacity: .35; } }
+  @keyframes ico-pulse { 0%,100% { opacity: .25; transform: scale(.8); } 50% { opacity: 1; transform: scale(1.15); } }
+  @keyframes ico-beam { 0%,100% { opacity: .5; } 50% { opacity: 1; } }
+  @keyframes ico-pop { 0%,100% { transform: translateY(0); } 12% { transform: translateY(-2.4px); } 24% { transform: translateY(0); } }
+  @keyframes ico-spin { to { transform: rotate(360deg); } }
+  @keyframes ico-swing { 0%,100% { transform: rotate(-11deg); } 50% { transform: rotate(14deg); } }
+  /* 状态联动: 待命/跳过 = 静止昏暗; 进行中 = 提速; 完成 = 舒缓 */
+  .fnode.pending .fico svg.tile, .fnode.skipped .fico svg.tile,
+  .fnode.pending .fico [class], .fnode.skipped .fico [class] { animation: none; }
+  .fnode.active .fico svg.tile { animation: tile-bounce 1.15s ease-in-out infinite; }
+  .fnode.active .fico .scan { animation-duration: .8s; }
+  .fnode.active .fico .gear { animation-duration: 1.8s; }
+  .fnode.active .fico .needle { animation-duration: .9s; }
+  .fnode.active .fico .ln, .fnode.active .fico .beam, .fnode.active .fico .spark { animation-duration: .9s; }
+  @keyframes tile-bounce { 0%,100% { transform: translateY(0) scale(1); } 30% { transform: translateY(-2.5px) scale(1.04); } 60% { transform: translateY(0) scale(.99); } } }
   .fbody { flex:1; min-width:0; }
   .fbody h3 { font-size:.98rem; margin:0 0 3px; color:var(--t1); font-weight:600; }
   .fnum { color:var(--gold); margin-right:2px; font-family:var(--mono); }
   .fbody .meta { color:var(--t2); font-size:.82rem; }
   .fbody .meta b { color:var(--primary-700); font-family:var(--mono); font-weight:700; }
   .cmd { display:block; margin-top:7px; background:var(--primary-50); border:1px dashed var(--primary-200);
-         padding:4px 9px; font-family:var(--mono); font-size:11.5px; color:var(--primary-900);
+         padding:4px 9px; font-family:var(--mono); font-size:13px; color:var(--primary-900);
          cursor:pointer; text-align:left; word-break:break-all; white-space:pre-wrap; border-radius:6px; }
   .cmd:hover { background:var(--primary-100); }
-  .cmd .tip { color:var(--t3); font-size:10px; }
-  .copied::after { content:"　✓ 已复制"; color:var(--success); font-size:10.5px; }
+  .cmd .tip { color:var(--t3); font-size:11.5px; }
+  .copied::after { content:"　✓ 已复制"; color:var(--success); font-size:12px; }
 
-  .state-badge { position:absolute; top:-9px; right:10px; font-size:11px; line-height:1;
+  .state-badge { position:absolute; top:-9px; right:10px; font-size:12.5px; line-height:1;
     padding:3px 8px; border-radius:9px; background:#fff; display:none; align-items:center; gap:4px; }
   .fnode.active .state-badge { display:inline-flex; color:var(--primary-600); border:1px solid var(--primary-200); }
   .fnode.active .state-badge::before { content:''; width:6px; height:6px; border-radius:50%;
@@ -130,7 +173,7 @@
   .forkcols { display:grid; grid-template-columns:1fr 1fr; width:100%; }
   .fcell { display:flex; justify-content:center; align-items:center; gap:7px; height:22px; }
   .ftag { width:19px; height:19px; border:1px solid var(--primary-200); border-radius:50%;
-          font-size:11px; line-height:17px; text-align:center; color:var(--primary-600); background:var(--primary-50); }
+          font-size:12.5px; line-height:17px; text-align:center; color:var(--primary-600); background:var(--primary-50); }
   .fork { display:grid; grid-template-columns:1fr 1fr; gap:16px; width:100%; margin-top:2px; }
   .fbranch { min-width:0; }
   .fbranch .fnode { max-width:none; }
@@ -140,7 +183,7 @@
   .vstep { background:var(--n50); border:1px solid var(--n200); border-radius:9px; padding:.75rem .9rem; }
   .vstep .vh { display:flex; align-items:center; gap:.5rem; font-size:.9rem; font-weight:600; color:var(--t1); }
   .vstep .vh .n { width:20px; height:20px; border-radius:50%; background:var(--primary-800); color:var(--primary-900);
-    font-size:12px; display:inline-flex; align-items:center; justify-content:center; font-weight:600; flex:none; }
+    font-size:13.5px; display:inline-flex; align-items:center; justify-content:center; font-weight:600; flex:none; }
   .vstep .vm { color:var(--t2); font-size:.8rem; margin-top:.3rem; }
   .vstep .vr { color:var(--success); font-size:.8rem; margin-top:.25rem; font-family:var(--mono); }
 
@@ -160,7 +203,7 @@
   .chip:hover { border-color:var(--primary-500); }
   .chip.on { background:var(--primary-500); border-color:var(--primary-500); color:#fff; }
   .sep { color:var(--n300); margin:0 .2rem; }
-  #search { font-family:var(--mono); font-size:13px; color:var(--t1); background:#fff;
+  #search { font-family:var(--mono); font-size:14.5px; color:var(--t1); background:#fff;
             border:1px solid var(--n200); border-radius:7px; padding:.36rem .7rem; width:250px; outline:none; }
   #search:focus { border-color:var(--primary-500); }
 
@@ -171,8 +214,8 @@
   td { padding:.55rem .7rem; border-bottom:1px solid #eef3f8; color:var(--t2); vertical-align:top; }
   tbody tr.row { cursor:pointer; transition:background .12s; }
   tbody tr.row:hover { background:var(--primary-50); }
-  td.id { font-family:var(--mono); font-size:12.5px; color:var(--primary-700); white-space:nowrap; }
-  .b { display:inline-block; font-family:var(--mono); font-size:10.5px; letter-spacing:.04em;
+  td.id { font-family:var(--mono); font-size:14px; color:var(--primary-700); white-space:nowrap; }
+  .b { display:inline-block; font-family:var(--mono); font-size:12px; letter-spacing:.04em;
        border:1px solid; padding:0 7px; line-height:17px; border-radius:4px; white-space:nowrap; }
   .m-execmd { color:var(--primary-600); border-color:var(--primary-200); background:var(--primary-50); }
   .m-carcontrol { color:#7c5aa8; border-color:#e2d7f2; background:#f8f4fd; }
@@ -182,7 +225,7 @@
   .s-broken { color:var(--danger); border-color:#efc9c9; background:var(--danger-50); }
   .s-probe { color:var(--gold); border-color:#eee0c4; border-style:dashed; background:#fdf9ef; }
   .s-builtin { color:var(--t3); border-color:var(--n200); background:var(--n50); }
-  td.src { color:var(--t3); font-family:var(--mono); font-size:11.5px; max-width:250px; word-break:break-all; }
+  td.src { color:var(--t3); font-family:var(--mono); font-size:13px; max-width:250px; word-break:break-all; }
   td.psum { font-size:.8rem; }
   td.psum .mono { font-family:var(--mono); }
 
@@ -200,47 +243,252 @@
   #no-data { display:none; margin:2.5rem 0; padding:1.4rem; border:1px dashed var(--danger);
              color:var(--danger); text-align:center; background:#fff; border-radius:10px; }
 
-  /* ===== Atelier 嫁接：状态脸（居中 · dock 单列布局 · 保留蓝色主题） ===== */
+  /* ===== Atelier 嫁接：状态脸（正方形小栏 · 与 PART 01 并列 · 保留蓝色主题） ===== */
   .container { padding-bottom: 3rem; }
   .shell { display:block; }
-  .preview-rail { min-width:0; margin:0 0 1.1rem; }
+  .top-grid { display:grid; grid-template-columns:250px minmax(0,1fr); gap:1.1rem; align-items:stretch; margin-top:1.25rem; }
+  .top-grid .section { margin-top:0; }
+  .preview-rail { min-width:0; display:flex; }
   .content-rail { min-width:0; }
-  .preview { background:#fff; border:1px solid var(--n200); border-radius:14px; padding:1rem; display:grid; gap:.6rem; justify-items:center; text-align:center; }
-  .preview-head { display:flex; justify-content:center; align-items:center; gap:.5rem; }
+  .preview { background:#fff; border:1px solid var(--n200); border-radius:14px; padding:1rem;
+    display:grid; gap:.55rem; justify-items:center; align-content:center; text-align:center;
+    flex:1; width:100%; box-sizing:border-box; text-decoration:none; color:inherit; cursor:pointer;
+    transition:border-color .15s, box-shadow .15s, transform .15s; }
+  .preview:hover { border-color:var(--primary-300); box-shadow:0 3px 14px rgba(63,134,232,.16); transform:translateY(-1px); }
+  .preview:active { transform:translateY(0); }
+  .preview-head { display:flex; justify-content:center; align-items:center; gap:.5rem; flex-wrap:wrap; }
   .preview-head strong { font-size:.92rem; color:var(--primary-900); }
   #face-state { font-family:var(--mono); font-size:.76rem; color:var(--primary-700); background:var(--primary-50); border:1px solid var(--primary-100); padding:.15rem .55rem; border-radius:6px; }
-  .preview svg { width:84px; height:84px; display:block; margin:0 auto; }
+  .preview svg { width:96px; height:96px; display:block; margin:0 auto; }
   .preview .body { fill:var(--primary-500); }
   .preview .eye { fill:var(--bg); }
-  .preview .status-line { display:flex; justify-content:center; gap:1rem; font-size:.78rem; color:var(--t3); }
-  .preview .status-line strong { color:var(--primary-700); font-family:var(--mono); }
+  .e2e-hint { font-size:.78rem; font-weight:600; color:var(--primary-600); background:var(--primary-50);
+    border:1px solid var(--primary-100); border-radius:6px; padding:.22rem .6rem; }
+  @media (max-width:760px) { .top-grid { grid-template-columns:1fr; } }
 
   @media (max-width:860px) {
     .preview svg { width:72px; height:72px; }
+  }
+
+/* Z-INDUS 复刻: 流动装饰曲线 */
+.decorative-lines{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.decorative-lines svg{position:absolute;width:100%;height:100%}
+.decorative-line{fill:none;stroke-linecap:round;stroke-linejoin:round}
+/* ── 顶部复刻 Z-INDUS v2 报告头 ── */
+header .decorative-line{stroke:rgba(63,134,232,.10) !important}
+header .report-meta{display:flex;gap:24px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:15.2px;color:#8794a6;font-weight:500}
+header .meta-item{display:flex;align-items:center;gap:6.4px;font-weight:500;font-size:16.8px}
+header .meta-item::before{content:'';width:5px;height:5px;background:#3f86e8;border-radius:50%;flex-shrink:0}
+header h1{font-weight:700;margin-bottom:4.8px;line-height:1.3;color:#3f86e8;letter-spacing:-.015em}
+
+  /* ── 端到端同页视图(满屏 cockpit, 顶栏由 cockpit 自带的座舱/管线页签承担返回) ── */
+  #e2e-overlay{position:fixed;inset:0;z-index:50;background:var(--bg)}
+  #e2e-overlay[hidden]{display:none}
+  #e2e-frame{width:100%;height:100%;border:0;background:#fff}
+  /* ===== PART 04 工具明细 · 交付物配对矩阵 + 详情抽屉 ===== */
+  /* PRD 对照块 */
+  .prd-block{margin:.9rem 0 0}
+  .prd-absent{color:var(--t3);font-size:.8rem;border:1px dashed var(--n200);border-radius:8px;padding:.5rem .8rem}
+  .prd-h{display:flex;align-items:baseline;gap:.6rem;margin-bottom:.45rem}
+  .prd-h b{font-size:.9rem;color:var(--t1)}
+  .prd-h .prd-src{font-size:.7rem;color:var(--t3);font-family:var(--mono)}
+  .prd-cols{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.6rem}
+  @media(max-width:900px){.prd-cols{grid-template-columns:1fr}}
+  .prd-col{border:1px solid var(--n200);border-radius:10px;overflow:hidden}
+  .prd-col .pc-h{padding:.35rem .7rem;font-size:.74rem;font-weight:600;display:flex;gap:.4rem;align-items:center}
+  .prd-col.matched .pc-h{background:#eef7f0;color:#3f7f55}
+  .prd-col.gap .pc-h{background:#fbf3e6;color:#a76f32}
+  .prd-col.extra .pc-h{background:#edf3fc;color:#3575c8}
+  .prd-col ul{list-style:none;margin:0;padding:.3rem .5rem .5rem;max-height:220px;overflow-y:auto}
+  .prd-col li{padding:.28rem .3rem;border-bottom:1px dashed var(--n100);cursor:default}
+  .prd-col li.clickable{cursor:pointer}
+  .prd-col li.clickable:hover{background:var(--primary-50)}
+  .prd-col .pi-t{font-size:.8rem;color:var(--t2)}
+  .prd-col .pi-n{font-size:.68rem;color:var(--t3);margin-top:.1rem}
+  .prd-col .pi-tag{font-size:.62rem;font-family:var(--mono);color:var(--t3)}
+  /* scope 勾选操作条 */
+  .scope-bar{display:flex;align-items:center;gap:.9rem;margin:.8rem 0 .2rem;padding:.5rem .8rem;background:var(--primary-50);border:1px solid var(--primary-100);border-radius:10px}
+  .scope-all{display:flex;align-items:center;gap:.4rem;font-size:.8rem;color:var(--t2);cursor:pointer}
+  .scope-stat{font-size:.78rem;color:var(--t3)}
+  .scope-stat b{color:var(--primary-700);font-family:var(--mono)}
+  .scope-go{margin-left:auto;font:inherit;font-size:.8rem;font-weight:600;color:#fff;background:linear-gradient(135deg,#2f5f99,#3f86e8);border:0;border-radius:8px;padding:.45rem 1rem;cursor:pointer;transition:filter .15s}
+  .scope-go:hover{filter:brightness(1.06)}
+  .scope-note{font-size:.72rem;color:var(--t3);margin:.3rem 0 0}
+  .pm-check{width:14px;height:14px;accent-color:#3f86e8;cursor:pointer}
+  .pm-scope{display:inline-flex;font-size:.62rem;font-weight:600;letter-spacing:.06em;border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:baseline}
+  .pm-scope.core{color:#3f7f55;background:#eef7f0;border:1px solid #cfe6d6}
+  .pm-scope.platform{color:#a76f32;background:#fbf3e6;border:1px solid #eedbba}
+  .pm-scope.shared{color:#3575c8;background:#edf3fc;border:1px solid #cfe0f5}
+  .pm-scope{color:var(--t3);background:var(--n50);border:1px solid var(--n200)}
+  .pm-note{font-size:.72rem;color:var(--t2)}
+  /* scope 确认弹层 */
+  .scope-modal{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(20,30,45,.45);backdrop-filter:blur(2px)}
+  .scope-modal .sm-card{width:min(680px,92vw);background:#fff;border-radius:14px;padding:1.2rem 1.4rem;box-shadow:0 18px 60px rgba(20,40,70,.3);animation:dl-in .3s both}
+  .scope-modal h4{margin:0 0 .4rem;font-size:1rem;color:var(--primary-900)}
+  .scope-modal .sm-path{font-family:var(--mono);font-size:.76rem;background:var(--n50);border:1px solid var(--n200);border-radius:6px;padding:.4rem .6rem;word-break:break-all;margin:.5rem 0}
+  .scope-modal .sm-cmd{font-family:var(--mono);font-size:.76rem;background:var(--primary-50);border:1px dashed var(--primary-200);border-radius:6px;padding:.55rem .7rem;white-space:pre-wrap;word-break:break-all;margin:.5rem 0 .8rem;color:var(--primary-900)}
+  .scope-modal .sm-row{display:flex;gap:.6rem;justify-content:flex-end}
+  .scope-modal button{font:inherit;font-size:.8rem;border-radius:8px;padding:.42rem 1rem;cursor:pointer;border:1px solid var(--n200);background:#fff;color:var(--t2)}
+  .scope-modal button.primary{background:linear-gradient(135deg,#2f5f99,#3f86e8);color:#fff;border:0;font-weight:600}
+  @keyframes dl-in { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+
+  .dl-strip { display:flex; flex-wrap:wrap; border:1px solid var(--primary-100); border-radius:12px;
+    background:linear-gradient(120deg,#f8fbff,#eef5ff); padding:.6rem .35rem; margin-bottom:.95rem; }
+  .dl-seg { flex:1 1 230px; display:flex; align-items:center; gap:.75rem; padding:.32rem 1.05rem; position:relative; }
+  .dl-seg + .dl-seg::before { content:""; position:absolute; left:0; top:20%; bottom:20%; width:1px; background:var(--primary-100); }
+  .dl-seg .dl-n { font-size:1.58rem; font-weight:700; color:var(--primary-700); min-width:2.1ch; text-align:right; font-variant-numeric:tabular-nums; }
+  .dl-seg .dl-role { font-size:.7rem; font-weight:700; color:var(--primary-600); letter-spacing:.08em; }
+  .dl-seg .dl-file { font-family:var(--mono); font-size:.72rem; color:var(--t3); }
+  .dl-seg.star .dl-role::after { content:" · 注入上游 Agent"; color:var(--gold); letter-spacing:.02em; }
+
+  .pm-bar { display:flex; align-items:center; gap:.55rem; margin-bottom:.6rem; flex-wrap:wrap; }
+  .pm-search { flex:0 1 250px; border:1px solid var(--n200); border-radius:8px; padding:.42rem .68rem; font-size:.84rem;
+    font-family:var(--sans); background:#fff; color:var(--t1); outline:none; transition:border-color .2s, box-shadow .2s; }
+  .pm-search:focus { border-color:var(--primary-200); box-shadow:0 0 0 3px rgba(64,136,235,.12); }
+  .pm-chip { font-size:.75rem; padding:.26rem .72rem; border-radius:999px; border:1px solid var(--n200); background:#fff;
+    color:var(--t2); cursor:pointer; transition:all .18s; font-family:var(--mono); }
+  .pm-chip:hover { border-color:var(--primary-200); color:var(--primary-700); transform:translateY(-1px); }
+  .pm-chip.on { background:var(--primary-500); border-color:var(--primary-500); color:#fff; }
+  .pm-count { margin-left:auto; font-size:.75rem; color:var(--t3); font-family:var(--mono); }
+
+  .pm-wrap { max-height:520px; overflow:auto; border:1px solid var(--n200); border-radius:10px; background:#fff; }
+  .pmatrix { width:100%; border-collapse:separate; border-spacing:0; font-size:.84rem; }
+  .pmatrix thead th { position:sticky; top:0; background:#fbfdff; font-size:.7rem; color:var(--primary-700); text-align:left;
+    padding:.55rem .85rem; border-bottom:1.5px solid var(--primary-100); letter-spacing:.07em; z-index:2; }
+  .pmatrix tbody td { padding:.5rem .85rem; border-bottom:1px solid var(--n100); vertical-align:middle; }
+  .pm-row { cursor:pointer; transition:background .15s; }
+  .pm-row:hover { background:var(--primary-50); box-shadow:inset 3px 0 0 var(--primary-200); }
+  .pm-row.on { background:var(--primary-50); box-shadow:inset 3px 0 0 var(--primary-500); }
+  .pm-mech { font-family:var(--mono); font-size:.73rem; color:var(--t2); white-space:nowrap; }
+  .pm-mech i { font-style:normal; color:var(--n300); margin:0 .18rem; }
+  .pm-foot { margin-top:.5rem; font-size:.75rem; color:var(--t3); padding-left:.3rem; }
+  .th-hint { font-size:.62rem; color:var(--n400); margin-left:.4rem; font-weight:400; letter-spacing:0; }
+  .pm-id { font-family:var(--mono); font-weight:600; color:var(--primary-900); display:flex; align-items:center; gap:.5rem; }
+  .pm-dot { width:7px; height:7px; border-radius:50%; flex:none; }
+  .pm-args { display:flex; flex-wrap:wrap; gap:.3rem; }
+  .pm-arg { font-family:var(--mono); font-size:.71rem; padding:.05rem .45rem; border-radius:5px; background:var(--n100); color:var(--t3); }
+  .pm-arg.req { background:var(--primary-50); color:var(--primary-700); border:1px solid var(--primary-100); font-weight:600; }
+  .pm-mono { font-family:var(--mono); font-size:.77rem; color:var(--t2); }
+  .pm-ok { color:var(--success); font-weight:700; font-size:.9rem; }
+  .pm-miss { color:var(--n400); }
+
+  .pdrawer-back { position:fixed; inset:0; background:rgba(26,54,93,.30); backdrop-filter:blur(2px);
+    opacity:0; pointer-events:none; transition:opacity .32s; z-index:60; }
+  .pdrawer-back.show { opacity:1; pointer-events:auto; }
+  .pdrawer { position:fixed; top:0; right:0; bottom:0; width:min(580px, 93vw); background:#fff; z-index:61;
+    box-shadow:-18px 0 48px -18px rgba(26,54,93,.4); transform:translateX(103%);
+    transition:transform .45s cubic-bezier(.22,.8,.32,1); display:flex; flex-direction:column; }
+  .pdrawer.show { transform:none; }
+  .pd-head { position:relative; padding:1.15rem 3.2rem .95rem 1.35rem; border-bottom:1px solid var(--n200);
+    background:linear-gradient(135deg,#f4f9ff,#fff 70%); }
+  .pd-tag { display:inline-block; font-size:.68rem; padding:.1rem .55rem; border-radius:999px; margin-right:.35rem;
+    border:1px solid var(--n200); color:var(--t2); background:#fff; font-family:var(--mono); }
+  .pd-tag.st-verified { color:var(--success); border-color:#c4e7cd; background:var(--success-50); }
+  .pd-tag.st-probe { color:var(--gold); border-color:#e6d5ae; background:#fdf9ef; }
+  .pd-tag.star { color:var(--primary-700); border-color:var(--primary-200); background:var(--primary-50); }
+  .pd-name { font-family:var(--mono); font-size:1.26rem; font-weight:700; color:var(--primary-900); margin-top:.4rem; word-break:break-all; line-height:1.35; }
+  .pd-sub { font-size:.73rem; color:var(--t3); margin-top:.28rem; }
+  .pd-close { position:absolute; top:.85rem; right:.95rem; width:31px; height:31px; border-radius:50%;
+    border:1px solid var(--n200); background:#fff; color:var(--t3); cursor:pointer; font-size:15px; line-height:1;
+    transition:all .25s; }
+  .pd-close:hover { color:var(--danger); border-color:var(--danger); transform:rotate(90deg); }
+  /* 交付说明(抽屉首区): 详尽撰写的自然语言报告 */
+  .dr-report{background:#fbfcfe;border:1px solid var(--primary-100);border-radius:10px;padding:.7rem .85rem;max-height:340px;overflow-y:auto}
+  .dr-report.auto{background:var(--n50);border-style:dashed;border-color:var(--n200)}
+  .dr-report h6{margin:.55rem 0 .2rem;font-size:.72rem;letter-spacing:.1em;color:var(--primary-700);text-transform:uppercase}
+  .dr-report h6:first-child{margin-top:0}
+  .dr-report p{margin:.28rem 0;font-size:.84rem;line-height:1.6;color:var(--t1)}
+  .dr-report ul,.dr-report ol{margin:.25rem 0 .25rem 1.1em;padding:0}
+  .dr-report li{margin:.14rem 0;font-size:.82rem;line-height:1.55;color:var(--t2)}
+  .dr-report li::marker{color:var(--primary-400)}
+  .dr-report b{color:var(--primary-900)}
+  .dr-tag-line{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.45rem}
+  .dr-autolabel{font-size:.66rem;color:var(--t3);letter-spacing:.08em;margin-bottom:.3rem}
+  .pd-body { flex:1; overflow-y:auto; padding:1.05rem 1.35rem 1.7rem; }
+  .pd-sec { margin-bottom:1.2rem; animation:dl-in .45s both; }
+  .pd-sec h5 { font-size:.7rem; color:var(--primary-600); letter-spacing:.14em; margin-bottom:.55rem;
+    display:flex; align-items:center; gap:.5rem; font-weight:700; }
+  .pd-sec h5::after { content:""; flex:1; height:1px; background:var(--primary-100); }
+  .pd-desc { font-size:.86rem; color:var(--t2); line-height:1.78; }
+  .pd-params { border:1px solid var(--n200); border-radius:10px; overflow:hidden; }
+  .pd-param { padding:.55rem .85rem; border-bottom:1px solid var(--n100); font-size:.8rem; }
+  .pd-param:last-child { border-bottom:none; }
+  .pd-param:nth-child(odd) { background:var(--n50); }
+  .pd-param .pnr { display:flex; align-items:baseline; gap:.55rem; flex-wrap:wrap; }
+  .pd-param .pn { font-family:var(--mono); font-weight:700; color:var(--t1); }
+  .pd-param .pn::after { content:"*"; color:var(--danger); font-size:.9em; margin-left:1px; }
+  .pd-param .pn.optional::after { content:""; }
+  .pd-param .pt { font-family:var(--mono); font-size:.7rem; color:var(--t3); }
+  .pd-param .pd2 { color:var(--t2); font-size:.76rem; margin-top:.15rem; line-height:1.6; }
+  .pd-param .opt { margin-top:.32rem; display:flex; flex-wrap:wrap; gap:.28rem; }
+  .pd-param .ov { font-family:var(--mono); font-size:.68rem; background:var(--primary-50); border:1px solid var(--primary-100);
+    color:var(--primary-700); border-radius:4px; padding:.02rem .35rem; }
+  .pd-kv { display:grid; grid-template-columns:auto 1fr; gap:.42rem .85rem; font-size:.8rem; }
+  .pd-kv .k { color:var(--t3); white-space:nowrap; }
+  .pd-kv .v { font-family:var(--mono); color:var(--t1); word-break:break-all; }
+  .pd-empty { padding:2.2rem 1rem; text-align:center; color:var(--t3); font-size:.82rem; }
+
+  .pair-jump { margin-top:.55rem; font-size:.73rem; color:var(--primary-600); background:var(--primary-50);
+    border:1px solid var(--primary-100); border-radius:6px; padding:.22rem .62rem; cursor:pointer;
+    transition:background .2s, transform .2s, box-shadow .2s; }
+  .pair-jump:hover { background:var(--primary-100); transform:translateY(-1px); box-shadow:0 4px 10px -4px rgba(64,136,235,.4); }
+  @media (prefers-reduced-motion: reduce) {
+    .pm-row, .pd-sec, .pdrawer, .pdrawer-back, .pm-chip, .pd-close { animation:none; transition:none; }
+    .pdrawer { transform:translateX(103%); } .pdrawer.show { transform:none; }
   }
 </style>
 </head>
 <body>
 
-<header>
-  <div class="deco">
-    <svg viewBox="0 0 1200 120" preserveAspectRatio="none" style="width:100%;height:100%">
-      <path d="M700,-20 C860,60 1020,10 1240,70" fill="none" stroke="#d4e5fd" stroke-width="2"/>
-      <path d="M760,-20 C920,80 1080,30 1240,95" fill="none" stroke="#eaf3ff" stroke-width="3"/>
-      <path d="M660,-20 C800,90 980,55 1240,120" fill="none" stroke="#f0d4b3" stroke-width="1.5" opacity=".7"/>
-    </svg>
-  </div>
-  <div class="header-inner">
-    <div class="report-meta">
-      <span class="meta-item">数据源：e2e/bridge-analysis.json（唯一真相源）</span>
-      <span class="meta-item">版本：<span id="ver-badge"></span></span>
-      <span class="meta-item">快照：<span id="gen-at"></span></span>
-      <span class="meta-item">校核：validate-analysis · PASS</span>
+<header style="background:#ffffff;border-bottom:1px solid #e6edf7;padding:12.8px 0 16px;position:relative;overflow:hidden;color:#263447;">
+<div class="decorative-lines">
+            <!-- 第一层 - 主流动线 -->
+            <svg viewBox="0 0 1200 200" preserveAspectRatio="xMidYMid slice">
+                <path class="decorative-line" d="M-150,140 C100,180 300,60 500,100 S800,160 1000,80 S1300,120 1450,90"
+                      stroke="rgba(64, 136, 235, 0.12)" stroke-width="3.5"/>
+                <path class="decorative-line" d="M-120,150 C120,190 320,70 520,110 S820,170 1020,90 S1320,130 1470,100"
+                      stroke="rgba(64, 136, 235, 0.08)" stroke-width="2.5"/>
+            </svg>
+            <!-- 第二层 - 次流动线 -->
+            <svg viewBox="0 0 1200 200" preserveAspectRatio="xMidYMid slice">
+                <path class="decorative-line" d="M-100,160 C80,140 280,180 480,120 S780,60 1080,140 S1380,100 1480,130"
+                      stroke="rgba(64, 136, 235, 0.06)" stroke-width="2"/>
+                <path class="decorative-line" d="M-80,170 C100,150 300,190 500,130 S800,70 1100,150 S1400,110 1500,140"
+                      stroke="rgba(64, 136, 235, 0.04)" stroke-width="1.5"/>
+            </svg>
+            <!-- 第三层 - 精细流动线 -->
+            <svg viewBox="0 0 1200 200" preserveAspectRatio="xMidYMid slice">
+                <path class="decorative-line" d="M-50,130 C50,160 250,100 450,150 S750,200 1050,120 S1350,160 1450,140"
+                      stroke="rgba(92, 157, 240, 0.05)" stroke-width="1.8"/>
+                <path class="decorative-line" d="M-30,140 C70,170 270,110 470,160 S770,210 1070,130 S1370,170 1470,150"
+                      stroke="rgba(125, 179, 245, 0.03)" stroke-width="1.2"/>
+            </svg>
+            <!-- 第四层 - 额外流动线 -->
+            <svg viewBox="0 0 1200 200" preserveAspectRatio="xMidYMid slice">
+                <path class="decorative-line" d="M-180,120 C20,160 220,80 420,120 S720,180 1020,100 S1320,140 1480,110"
+                      stroke="rgba(64, 136, 235, 0.07)" stroke-width="2.2"/>
+                <path class="decorative-line" d="M-160,130 C40,170 240,90 440,130 S740,190 1040,110 S1340,150 1500,120"
+                      stroke="rgba(92, 157, 240, 0.045)" stroke-width="1.6"/>
+                <path class="decorative-line" d="M-140,110 C0,150 200,70 400,110 S700,170 1000,90 S1300,130 1460,100"
+                      stroke="rgba(125, 179, 245, 0.025)" stroke-width="1"/>
+            </svg>
+        </div>
+
+        <div class="container" style="position:relative;z-index:1;max-width:1620px;margin:0 auto;padding:0 35px;">
+      <div class="header-content">
+        <div class="report-meta">
+          <div class="meta-item">应用能力管线报告</div>
+          <div class="meta-item">数据源 <span id="meta-src">e2e/bridge-analysis.json</span></div>
+          <div class="meta-item">版本 <span id="ver-badge"></span></div>
+          <div class="meta-item">快照 <span id="gen-at"></span></div>
+          <div class="meta-item">校核 validate-analysis · PASS</div>
+        </div>
+        <h1 id="page-h1" style="font-size:35.2px;">应用源码<span style="color:#233b5d"> → MCP 工具套件</span></h1>
+        <div class="subtitle" style="font-size:24px;color:#2f5f99 !important;margin-top:12.8px;">『BRIDGE 代码智能体套件』</div>
+      </div>
     </div>
-    <h1>源码 -> MCP Server 生成管线</h1>
-    <div class="subtitle">bridge-analyze · 唯一真相源 · 双消费（serve 投影 / 车端 registry）· 真实车机闭环</div>
-  </div>
-</header>
+  </header>
+
 
 <div class="container">
   <div id="no-data">
@@ -250,8 +498,10 @@
 
   <div id="app">
     <div class="shell">
+      <main class="content-rail">
+    <div class="top-grid">
       <aside class="preview-rail">
-        <div class="preview">
+        <a class="preview" href="/cockpit" id="e2e-entry" title="切换到端到端测试（cockpit）">
           <div class="preview-head"><strong>BRIDGE 状态</strong><span id="face-state">待命</span></div>
           <svg viewBox="-15 -15 259 259" role="img" aria-label="管线状态脸">
             <defs><clipPath id="head-clip"><path d="M228.541 114.228C228.541 130.133 225.184 145.994 218.738 160.534C212.674 174.217 203.904 186.669 193.065 196.988C155.933 232.34 99.497 238.596 55.5255 212.24C45.097 205.99 35.6851 198.072 27.7451 188.866C19.1926 178.953 12.3686 167.569 7.65781 155.351C2.60712 142.264 0 128.257 0 114.228C0 98.3219 3.35751 82.4611 9.80315 67.9215C15.8672 54.2382 24.6377 41.7862 35.4767 31.4668C72.6081 -3.88483 129.044 -10.1413 173.016 16.2153C183.444 22.4653 192.856 30.3829 200.796 39.5896C209.349 49.5018 216.173 60.8859 220.883 73.1037C225.934 86.1906 228.541 100.198 228.541 114.228Z"/></clipPath></defs>
@@ -261,16 +511,16 @@
               <path class="eye" id="eye-1"/>
             </g>
           </svg>
-          <div class="status-line"><span>表情 <strong id="face-expr">00</strong></span><span>状态 <strong id="face-status">idle</strong></span></div>
-        </div>
+          <div class="e2e-hint">▶ 端到端测试 · cockpit</div>
+        </a>
       </aside>
-      <main class="content-rail">
     <div class="section">
       <div class="section-header">
         <span class="section-number">PART 01</span><span class="section-title">数量总览</span>
       </div>
       <div class="metrics" id="stats"></div>
       <div class="mechrow" id="mechrow"></div>
+    </div>
     </div>
 
     <div class="section">
@@ -283,7 +533,7 @@
       </div>
       <div class="pbar-wrap"><div class="progress-fill" id="pbar"></div></div>
       <div class="pbar-meta"><span>管线进度</span><span><b id="pbar-pct">0%</b>　·　<b id="pbar-stage">0 / 6</b> 阶段</span></div>
-      <div class="plog" id="plog"></div>
+      <div class="plog" id="plog"><div class="hint" id="plog-hint">等待会话上报——bridge-analyze 执行时经 <code>POST /api/session/*</code> 驱动此区实时跟随（阶段推进 / 进度条 / 日志滚动 / 状态脸联动）；下方流程图与工具面已由本次产物静态渲染。</div></div>
 
       <div class="flow" id="flow" style="margin-top:1.4rem"></div>
     </div>
@@ -296,62 +546,85 @@
       <div class="vsteps" id="steps"></div>
     </div>
 
-    <div class="section" id="panels"></div>
-
-    <div class="section">
+    <div class="section" id="deliverables">
       <div class="section-header">
-        <span class="section-number">PART 05</span><span class="section-title">工具明细</span>
-        <span class="section-sub" id="tool-count"></span>
+        <span class="section-number">PART 04</span><span class="section-title">工具明细 · 交付物配对矩阵</span>
+        <span class="section-sub">点击行查看注入上游 Agent 的完整函数定义</span>
       </div>
-      <div class="filters" id="filters"></div>
-      <table>
-        <thead><tr>
-          <th style="width:225px">工具 id（＝MCP name）</th><th style="width:100px">机制</th>
-          <th style="width:90px">状态</th><th style="width:105px">safety</th>
-          <th>参数</th><th style="width:245px">sourceRef</th>
-        </tr></thead>
-        <tbody id="tbody"></tbody>
-      </table>
+      <div class="dl-strip" id="dl-strip"></div>
+      <div class="prd-block" id="prd-block"></div>
+      <div class="scope-bar" id="scope-bar">
+        <label class="scope-all"><input type="checkbox" id="scope-all" checked> 全选</label>
+        <span class="scope-stat" id="scope-stat"></span>
+        <button class="scope-go" id="scope-go">确认 scope · 唤起 codeagent</button>
+      </div>
+      <div class="pm-bar">
+        <input class="pm-search" id="pm-search" placeholder="检索能力 / 函数名…" autocomplete="off">
+        <button class="pm-chip on" data-st="all">全部</button>
+        <button class="pm-chip" data-st="verified">verified</button>
+        <button class="pm-chip" data-st="probe">probe</button>
+        <button class="pm-chip" data-st="core">核心</button>
+        <button class="pm-chip" data-st="platform">平台</button>
+        <span class="pm-count" id="pm-count"></span>
+      </div>
+      <div class="pm-wrap">
+        <table class="pmatrix">
+          <thead><tr>
+            <th style="width:4%"><input type="checkbox" id="pm-all" checked title="全选/全不选"></th>
+            <th style="width:20%">能力 / 函数</th>
+            <th style="width:11%">机制 · 安全</th>
+            <th>参数</th>
+            <th style="width:16%">registry</th>
+            <th style="width:24%">交付说明</th>
+          </tr></thead>
+          <tbody id="pm-body"></tbody>
+        </table>
+      </div>
+      <div class="pm-foot" id="pm-foot"></div>
     </div>
+    <div class="pdrawer-back" id="pd-back"></div>
+    <aside class="pdrawer" id="pdrawer" aria-label="配对详情"></aside>
       </main>
     </div>
   </div>
 </div>
 
 <script src="data.js"></script>
+
 <script>
 "use strict";
 /* ---- 线刻小图标（ZZT 蓝调） ---- */
-const ICONS = {
-  docs: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="8" y="6" width="22" height="30"/><path d="M12 10 h3 M12 14 h3 M12 18 h3"/>
-    <rect x="15" y="11" width="24" height="31"/><path d="M20 19 h13 M20 24 h13 M20 29 h13 M20 34 h8"/></svg>`,
-  analyze: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-    <circle cx="18" cy="19" r="9"/><circle cx="18" cy="19" r="3.5"/>
-    <path d="M18 6 v4 M18 28 v4 M5 19 h4 M27 19 h4 M9 10 l3 3 M24 28 l3 3 M27 10 l-3 3 M9 28 l3 3"/>
-    <circle cx="34" cy="34" r="7"/><path d="M39 39 l6 6"/><path d="M31 34 h6 M34 31 v6" opacity=".5"/></svg>`,
-  ledger: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-    <rect x="10" y="7" width="28" height="35" rx="1.5"/><path d="M17 7 v35"/>
-    <path d="M13 11 h1.5 M13 15 h1.5 M13 19 h1.5 M13 23 h1.5 M13 27 h1.5 M13 31 h1.5 M13 35 h1.5"/>
-    <path d="M22 14 h11 M22 19 h11 M22 24 h11 M22 29 h11 M22 34 h7"/><circle cx="34" cy="10" r="1.6"/></svg>`,
-  projector: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="5" y="25" width="15" height="11" rx="1"/><circle cx="20" cy="30.5" r="4.2"/>
-    <path d="M24.5 27 L45 19 M24.5 34 L45 42"/><path d="M45 15 v32"/>
-    <path d="M8.5 36 l-2.5 6 M16.5 36 l2.5 6"/><path d="M32 26.5 l3 -1 M33 31.5 l3 1 M38 24.5 l3 -1" opacity=".55"/>
-    <path d="M8 28.5 h4 M8 32 h4"/></svg>`,
-  cardfile: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-    <rect x="12" y="6" width="11" height="14"/><rect x="25" y="9" width="11" height="11"/>
-    <path d="M14.5 10 h6 M14.5 13.5 h6 M27.5 13 h6"/><rect x="7" y="18" width="34" height="23" rx="1"/>
-    <rect x="19.5" y="25" width="9" height="3.2"/><path d="M10 38 h28" opacity=".35"/></svg>`,
-  engine: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-    <rect x="8" y="15" width="23" height="19" rx="1.5"/>
-    <circle cx="14" cy="21" r="2"/><circle cx="25" cy="21" r="2"/><circle cx="14" cy="29" r="2"/><circle cx="25" cy="29" r="2"/>
-    <path d="M11 15 v-4.5 h6 v4.5"/><circle cx="38.5" cy="24.5" r="7.5"/><circle cx="38.5" cy="24.5" r="3"/>
-    <path d="M38.5 13.5 v3.5 M38.5 32 v3.5 M31 24.5 h-3.5 M45.5 24.5 h-3.5"/></svg>`,
-  gauge: `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
-    <path d="M8 37 a16 16 0 0 1 32 0"/><path d="M8 37 h32"/>
-    <path d="M11.5 24.5 l2.3 2 M24 19.5 v3 M36.5 24.5 l-2.3 2 M9.5 31 l2.6 1.4 M38.5 31 l-2.6 1.4"/>
-    <path d="M24 37 L34 23.5" stroke-width="2"/><circle cx="24" cy="37" r="2.6"/><path d="M15 43 h18" opacity=".4"/></svg>`
+const W = 'stroke="#fff" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+// 节点图标: 蓝底圆角块(状态小球同族) + 白色部件(保留各节点原意象), 微动画由 CSS 驱动
+const tileIcon = (name) => {
+  const tile = '<rect class="tile" x="4" y="4" width="40" height="40" rx="13" fill="currentColor"/>';
+  const G = {
+    docs: `<rect x="11" y="9.5" width="13" height="19" rx="2.5" ${W} stroke-width="2" opacity=".55"/>
+      <rect x="17" y="14" width="17" height="23" rx="2.5" ${W} stroke-width="2"/>
+      <path class="ln" d="M21 20 h9 M21 24.5 h9 M21 29 h6" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+    analyze: `<circle cx="21" cy="20.5" r="8.6" ${W} stroke-width="2.3"/>
+      <path d="M27.3 26.8 L36 35.5" stroke="#fff" stroke-width="2.8" stroke-linecap="round" fill="none"/>
+      <circle class="scan" cx="21" cy="20.5" r="2.6" fill="#fff"/>`,
+    ledger: `<rect x="12" y="8.5" width="24" height="31" rx="2.5" ${W} stroke-width="2.3"/>
+      <path d="M18.5 8.5 v31" stroke="#fff" stroke-width="2" fill="none"/>
+      <path class="ln" d="M22.5 15 h8.5 M22.5 20 h8.5 M22.5 25 h8.5 M22.5 30 h5.5" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>`,
+    projector: `<rect x="9" y="19" width="14" height="10.5" rx="2.2" ${W} stroke-width="2.3"/>
+      <circle cx="15.8" cy="24.2" r="1.9" fill="#fff"/>
+      <path class="beam" d="M24 21.5 L36 17.5 M24 27 L36 30.5" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none"/>
+      <circle class="spark" cx="33.5" cy="20.2" r="1.5" fill="#fff"/>`,
+    cardfile: `<rect class="card" x="19.5" y="12.5" width="9.5" height="3.2" rx="1.6" fill="#fff" opacity=".6"/>
+      <rect class="card" x="12" y="17" width="9.5" height="3.2" rx="1.6" fill="#fff" opacity=".8"/>
+      <rect class="card" x="21.5" y="21.5" width="9.5" height="3.2" rx="1.6" fill="#fff"/>
+      <rect x="10" y="27" width="28" height="12" rx="2.5" ${W} stroke-width="2.3"/>`,
+    engine: `<g class="gear"><circle cx="24" cy="24" r="8.8" ${W} stroke-width="2.3"/>
+      <path d="M24 11.5 v4.5 M24 32 v4.5 M11.5 24 h4.5 M32 24 h4.5 M15.2 15.2 l3.1 3.1 M29.7 29.7 l3.1 3.1 M32.8 15.2 l-3.1 3.1 M18.3 29.7 l-3.1 3.1" stroke="#fff" stroke-width="2.3" stroke-linecap="round" fill="none"/></g>
+      <circle cx="24" cy="24" r="2.8" fill="#fff"/>`,
+    gauge: `<path d="M11.5 30.5 a12.8 12.8 0 0 1 25.5 0" ${W} stroke-width="2.3"/>
+      <path d="M9.5 30.5 h29" stroke="#fff" stroke-width="2" stroke-linecap="round" fill="none" opacity=".45"/>
+      <line class="needle" x1="24.2" y1="30.5" x2="30.5" y2="21.8" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="24.2" cy="30.5" r="2.3" fill="#fff"/>`,
+  };
+  return `<svg class="tile" data-ico="${name}" viewBox="0 0 48 48" aria-hidden="true">${tile}${G[name] || G.docs}</svg>`;
 };
 
 const D = window.__PIPELINE_DATA__;
@@ -399,7 +672,7 @@ function renderFlow(S) {
   const n = (id, num, ico, title, meta, cmds) => `
     <div class="fnode pending" data-stage="${id}">
       <span class="state-badge">${id.startsWith("n4") ? "进行中" : "进行中"}</span>
-      <div class="fico">${ICONS[ico] || ""}</div>
+      <div class="fico">${tileIcon(ico)}</div>
       <div class="fbody">
         <h3><span class="fnum">${num}</span> ${title}</h3>
         <div class="meta">${meta}</div>${(cmds || []).map(cmdHtml).join("")}
@@ -415,8 +688,8 @@ function renderFlow(S) {
       "摸清输入形态 -> 枚举能力（id / params / status / mechanism）-> 写 description -> 产出 analysis.json -> 验证修正",
       ["skills/bridge-analyze/SKILL.md　（host agent 判断 ＋ 确定性校验器）"]),
     drop("n3", false),
-    n("n3", "③", "ledger", `<code>e2e/bridge-analysis.json</code> · 唯一真相源`,
-      `<b class="cnt" data-count="${S.totalCaps}">0</b> capabilities（verified <b class="cnt" data-count="${S.verified}">0</b> · broken <b class="cnt" data-count="${S.broken}">0</b>）-- serve 字段 ＋ 车端机制字段，<b>一份产物双用</b>`),
+    n("n3", "③", "ledger", `<code>${(D.sources && D.sources.analysis) || "analysis.json"}</code> · 唯一真相源`,
+      `<b class="cnt" data-count="${S.totalCaps}">0</b> capabilities → <code>${(D.sources && D.sources.functionSchema) || "function-schema.json"}</code>（<b class="cnt" data-count="${S.functionSchemas || S.serveTools}">0</b> functions）＋ MCP tools/list ＋车端 registry，<b>一源三投影</b>`),
     drop("n4", false),
     `<div class="forkbar" data-for="n4"></div>`,
     `<div class="forkcols">
@@ -424,14 +697,15 @@ function renderFlow(S) {
        <div class="fcell"><span class="ftag">乙</span>${drop("n4b", true)}</div>
      </div>`,
     `<div class="fork">
-       <div class="fbranch">${n("n4a", "④", "projector", "甲 · serve 投影（本机 MCP Server）",
-         `MCP 工具面 <b class="cnt" data-count="${S.serveTools}">0</b> tools ＝ 非broken <b class="cnt" data-count="${S.active}">0</b> ＋ media 内置四件（broken 略过）<br>` +
-         `tools/call -> invoke -> adb push cmd.json -> 车端 imrpc 信箱 -> ExecutorActivity -> 轮询 result.json`,
-         ["node cli/bin/mcp-pipeline.js serve --analysis e2e/bridge-analysis.json --device <车IP>:5555"])}</div>
+       <div class="fbranch">${n("n4a", "④", "projector", "甲 · 上游 Agent schema 注入 + MCP serve",
+         `function-schema.json 与 MCP tools/list 均为 <b class="cnt" data-count="${S.serveTools}">0</b> tools；E2E gateway 转为 OpenAI / Anthropic function envelope<br>` +
+         `Agent tool call -> invoke -> adb push cmd.json -> 车端 imrpc 信箱 -> ExecutorActivity -> result.json`,
+         ["mcp-pipeline schema --analysis " + ((D.sources && D.sources.analysis) || "analysis.json") + " --out function-schema.json",
+          "mcp-pipeline serve --analysis " + ((D.sources && D.sources.analysis) || "analysis.json") + " --device <serial>"])}</div>
        <div class="fbranch">${n("n4b", "④", "cardfile", "乙 · registry 生成（车端分派表）",
          `registry.json <b class="cnt" data-count="${reg ? reg.tools : 0}">0</b> tools（跳过 media_*/broken；机制字段投影）`,
-         ["node e2e/analysis-to-registry.mjs e2e/bridge-analysis.json bridge-executor/registries/registry.json",
-          "adb push bridge-executor/registries/registry.json /data/user/10/com.immotors.bridge.executor/files/registry.json"])}</div>
+          ["node e2e/analysis-to-registry.mjs <analysis.json> <registry.json>",
+           "adb push <registry.json> <executor-filesDir>/registry.json"])}</div>
      </div>`,
     `<div class="forkcols">
        <div class="fcell">${drop("n5", false)}</div>
@@ -440,7 +714,7 @@ function renderFlow(S) {
     `<div class="forkbar" data-for="n5"></div>`,
     drop("n5", true),
     n("n5", "⑤", "engine", "车端 bridge_executor · 按机制分派",
-      `com.immotors.bridge.executor · files/registry.json -- execmd <b class="cnt" data-count="${regMech.execmd ?? 0}">0</b> · carcontrol <b class="cnt" data-count="${regMech.carcontrol ?? 0}">0</b> · mapnav <b class="cnt" data-count="${regMech.mapnav ?? 0}">0</b> · media <b>内置</b>`),
+      `registry.json -- execmd <b class="cnt" data-count="${regMech.execmd ?? 0}">0</b> · carcontrol <b class="cnt" data-count="${regMech.carcontrol ?? 0}">0</b> · mapnav <b class="cnt" data-count="${regMech.mapnav ?? 0}">0</b> · media <b>内置</b>`),
     drop("n6", false),
     n("n6", "⑥", "gauge", "真实车机结果",
       `result.json <code>{reqId, ok, data}</code> -- 音量 / 音场 / 切歌 / 导航 / 座椅… 真实生效`),
@@ -456,143 +730,25 @@ function renderSteps(S) {
       ${res ? `<div class="vr">${res}</div>` : ""}${cmd ? cmdHtml(cmd) : ""}
     </div>`;
   $("steps").innerHTML = [
-    st(1, "schema 校验", "validate-analysis.mjs：必填字段 / id 唯一 / params 类型 / 机制字段一致性",
+    st(1, "analysis 校验", "validate-analysis.mjs：必填字段 / id 唯一 / params 类型 / 机制字段一致性",
       `PASS（${S.totalCaps} caps / ${S.active} active / serve ${S.serveTools}）`,
-      "node skills/bridge-analyze/validate-analysis.mjs e2e/bridge-analysis.json"),
-    st(2, "serve 加载", "serve 启动后工具数必须 ＝ 非broken ＋ media 四件", `当前：${S.serveTools} ＝ ${S.active} ＋ 4 ✓`),
-    st(3, "契约核对", "validate_aidl：registry 与 AIDL 契约（事务码 / typed-parcelable）核对",
-      null, "mcp-pipeline validate_aidl <registry.json> <aidlDir> <adapter> <types>"),
-    st(4, "实测", "invoke 逐工具实车调用：通过 -> verified / 不通 -> broken（结果回写）",
+      "node skills/bridge-analyze/validate-analysis.mjs " + ((D.sources && D.sources.analysis) || "analysis.json")),
+    st(2, "function schema 导出", "name / arguments / type / options / description 均由 analysis 确定性投影", `当前：${S.functionSchemas || S.serveTools} functions ✓`,
+      "mcp-pipeline schema --analysis <analysis.json> --out <function-schema.json>"),
+    st(3, "上游注入 E2E", "真实 MCP tools/list 与 OpenAI / Anthropic envelope 逐字段对齐", `当前：${S.serveTools} tools ✓`,
+      "node e2e/schema-injection-smoke.mjs --analysis <analysis.json>"),
+    st(4, "契约核对", "逐项比对 registry / AIDL / manifest / adapter 的 methodName、service component、bindAction 与事务码；输出可审查证据"),
+    st(5, "实测", "invoke 路由成功只记 route_ok；观察到预期物理效果或可信状态回读后，才可提升为 verified",
       null, "mcp-pipeline invoke --op <id> --device <serial>"),
-    st(5, "报告", "工具数 / 机制分布 / verified·probe·broken / 证据 / 下一步"),
+    st(6, "报告", "function schema 注入 / 工具数 / 机制分布 / verified·probe·broken / 下一步"),
   ].join("");
-}
-
-/* ---------- 附注 ---------- */
-function renderPanels() {
-  let html = `<div class="section-header" style="margin-bottom:.9rem">
-      <span class="section-number">PART 04</span><span class="section-title">附注</span></div>`;
-  const R = D.registry;
-  if (R.present) {
-    const ok = R.missingFromRegistry.length === 0 && R.extraInRegistry.length === 0;
-    html += `<div class="note"><span class="ni">※</span><div>
-      <div class="nt">registry 一致性 -- ${ok ? "一致 ✓" : "不一致"}</div>
-      <div class="nb">${ok
-        ? `计 ${R.tools} tools，与 analysis 非-broken 能力集合完全相符（media_* 由执行器内置，不入 registry）`
-        : `缺失（${R.missingFromRegistry.length}）：${esc(R.missingFromRegistry.join("、"))}；多出（${R.extraInRegistry.length}）：${esc(R.extraInRegistry.join("、"))}`}</div></div></div>`;
-  }
-  const P = D.probe;
-  if (P.present) {
-    html += `<div class="note"><span class="ni">※</span><div>
-      <div class="nt">车控候选 probe（路由级验证）-- ${P.totalCandidates}/${P.totalCandidates} verified</div>
-      <div class="nb">${esc(P.date)} 实测，全部 functionId 被车控服务支持（detail:成功 / isExist / isValid）。合入 analysis 尚需双校验（正确 args 实测）。</div></div></div>`;
-  }
-  $("panels").innerHTML = html;
-}
-
-/* ---------- 工具明细表（逻辑不变，样式 ZZT 化） ---------- */
-let fMech = "all", fStatus = "all", fQ = "";
-const allRows = [];
-
-function buildRows() {
-  for (const c of D.capabilities) {
-    allRows.push({ kind: "cap", id: c.id, mech: c.mechanism || "execmd", status: c.status || "probe",
-                   safety: c.safetyLevel || "-", params: c.params || [], src: c.sourceRef || "", cap: c });
-  }
-  for (const m of D.mediaBuiltins || []) {
-    allRows.push({ kind: "media", id: m.id, mech: "media", status: "builtin", safety: "-",
-                   params: [], src: "executor 内置（无需 registry）", cap: m });
-  }
-}
-
-function psum(ps) {
-  if (!ps.length) return "-";
-  return ps.map((p) =>
-    `<span class="mono">${esc(p.name)}:${esc(p.type)}${p.optional ? "?" : ""}${p.enum ? `<i>(${p.enum.length})</i>` : ""}</span>`
-  ).join(" · ");
-}
-
-function mechBadge(m) { return `<span class="b m-${esc(m)}">${esc(m)}</span>`; }
-function statusBadge(s) { return `<span class="b s-${esc(s)}">${esc(s)}</span>`; }
-
-function detailHtml(r) {
-  const c = r.cap;
-  const kv = (k, v) => (v === undefined || v === null || v === "" ? "" :
-    `<div class="k">${esc(k)}</div><div class="v">${esc(Array.isArray(v) ? JSON.stringify(v) : v)}</div>`);
-  let wire = "";
-  if (r.kind === "cap") {
-    wire = `<div class="sect">车端 wire 字段（${esc(r.mech)}）</div><div class="kv">` +
-      (r.mech === "execmd" ? kv("methodName", c.methodName) + kv("pattern", c.pattern) + kv("dataClass", c.dataClass) +
-        kv("devicePaths", c.devicePaths && c.devicePaths.length ? c.devicePaths : undefined) + kv("form", c.form)
-       : r.mech === "carcontrol" ? kv("ccDomain", c.ccDomain) + kv("ccFunction", c.ccFunction)
-       : r.mech === "mapnav" ? kv("service", "BanmaMap navigateToForAI")
-       : "") + `</div>`;
-  }
-  const ptable = r.params.length ? `<table class="ptable"><thead><tr>
-      <th>参数</th><th>类型</th><th>必填</th><th>enum</th><th>说明</th></tr></thead><tbody>` +
-    r.params.map((p) => `<tr><td class="id">${esc(p.name)}</td><td>${esc(p.type)}</td>
-      <td>${p.optional ? "否" : "是"}</td><td class="psum">${p.enum ? esc(p.enum.join(" ｜ ")) : "-"}</td>
-      <td class="psum">${esc(p.description || "")}</td></tr>`).join("") + `</tbody></table>` : "";
-  return `<tr class="detail"><td colspan="6">
-    <div class="desc-full">${esc(c.description || "")}</div>
-    ${ptable}
-    ${wire}
-    <div class="sect">service 绑定</div><div class="kv">${kv("servicePackage", c.servicePackage)}${kv("serviceClass", c.serviceClass)}${kv("bindAction", c.bindAction)}</div>
-    <div class="sect">溯源</div><div class="kv">${kv("sourceRef", c.sourceRef)}${kv("domain/object/action", [c.domain, c.object, c.action].filter(Boolean).join(" / "))}</div>
-  </td></tr>`;
-}
-
-function renderTools() {
-  buildRows();
-  const mechs = ["all", ...new Set(allRows.map((r) => r.mech))];
-  const statuses = ["all", ...new Set(allRows.map((r) => r.status))];
-  const chip = (kind, cur, val, label) =>
-    `<button class="chip${cur === val ? " on" : ""}" data-kind="${kind}" data-f="${val}">${esc(label)}</button>`;
-  $("filters").innerHTML =
-    `<span class="flabel">机制</span>` +
-    mechs.map((m) => chip("mech", fMech, m, m === "all" ? "全部" : m)).join("") +
-    `<span class="sep">｜</span><span class="flabel">状态</span>` +
-    statuses.map((s) => chip("status", fStatus, s, s === "all" ? "全部" : s)).join("") +
-    `<span class="sep">｜</span><input id="search" placeholder="检索 id／描述／sourceRef…" value="${esc(fQ)}">`;
-
-  $("filters").querySelectorAll(".chip").forEach((b) => {
-    b.onclick = () => {
-      if (b.dataset.kind === "mech") fMech = b.dataset.f;
-      else fStatus = b.dataset.f;
-      renderTools();
-    };
-  });
-  const si = $("search");
-  if (si) { si.oninput = () => { fQ = si.value.trim().toLowerCase(); renderTools(); }; }
-
-  const q = fQ;
-  const rows = allRows.filter((r) =>
-    (fMech === "all" || r.mech === fMech) &&
-    (fStatus === "all" || r.status === fStatus) &&
-    (!q || r.id.toLowerCase().includes(q) ||
-      (r.cap.description || "").toLowerCase().includes(q) || (r.src || "").toLowerCase().includes(q)));
-
-  $("tool-count").textContent = `计 ${rows.length} / ${allRows.length} 项（capabilities ${D.capabilities.length} ＋ media 内置 ${(D.mediaBuiltins || []).length}）`;
-  $("tbody").innerHTML = rows.map((r) =>
-    `<tr class="row" data-id="${esc(r.id)}">
-       <td class="id">${esc(r.id)}</td><td>${mechBadge(r.mech)}</td><td>${statusBadge(r.status)}</td>
-       <td class="psum">${esc(r.safety)}</td><td class="psum">${psum(r.params)}</td><td class="src">${esc(r.src)}</td>
-     </tr>${r.expanded ? detailHtml(r) : ""}`).join("");
-
-  $("tbody").querySelectorAll("tr.row").forEach((tr) => {
-    tr.onclick = () => {
-      const r = allRows.find((x) => x.id === tr.dataset.id);
-      r.expanded = !r.expanded;
-      renderTools();
-    };
-  });
 }
 
 /* ---------- 实时跟随（会话订阅式：进度在服务端，刷新页面不丢） ---------- */
 function nodeEl(id) { return document.querySelector(`.fnode[data-stage="${id}"]`); }
 let serverOk = false, pollTimer = null;
 const SESSION_IDS = ["n1", "n2", "n3", "n4a", "n4b", "n5", "n6"];
-const STAGE_NAMES = { n1: "① 输入素材", n2: "② bridge-analyze 分析", n3: "③ schema 校验", n4a: "④甲 serve 投影", n4b: "④乙 registry 生成", n5: "⑤ 车端部署·自检", n6: "⑥ 真实车机 invoke" };
+const STAGE_NAMES = { n1: "① 输入素材", n2: "② bridge-analyze 分析", n3: "③ 校验 + function schema", n4a: "④甲 Agent schema + serve", n4b: "④乙 registry 生成", n5: "⑤ 车端部署·自检", n6: "⑥ 真实车机 invoke" };
 const CONN_MAP = { n1: [], n2: ["n2"], n3: ["n3"], n4: ["n4"], n4a: ["n4", "n4a"], n4b: ["n4", "n4b"], n5: ["n5"], n6: ["n6"] };
 function setConnFor(id, cls) {
   (CONN_MAP[id] || []).forEach((c) =>
@@ -634,6 +790,20 @@ function faceStateFromSession(s) {
 }
 function applySession(s) {
   if (!s) return;
+  const lvl = statsLevelFor(s);
+  if (lvl > statsUnlocked) { statsUnlocked = lvl; renderStats(); }
+  // 产物落盘后动态回拉: n3(校验+schema)完成时, 从后端取最新产物数据刷新总览与配对矩阵(无需刷新页面)
+  if (lvl >= 2 && !window.__dataPulled) {
+    window.__dataPulled = true;
+    fetch("/api/target", { cache: "no-store" }).then((r) => r.json()).then((t) => {
+      if (t && t.data) { Object.assign(D, t.data); renderStats(); renderDeliverables(); }
+    }).catch(() => {});
+  }
+  // 收尾端到端演示信号: host codeagent POST /api/e2e/show 后, 已打开的页面自动切换到端到端视图(仅一次)
+  if (s.showE2E === true && !window.__e2eAutoShown) {
+    window.__e2eAutoShown = true;
+    if (typeof window.__showE2E === "function") window.__showE2E(true);
+  }
   for (const id of SESSION_IDS) {
     const st = s.stages[id] || "pending";
     const mapped = st === "running" ? "active" : st;
@@ -684,6 +854,10 @@ async function applyTargetFromUrl() {
     const r = await fetch("/api/target", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ analysis: q2.get("analysis") || undefined, src: q2.get("src") || undefined, adapter: q2.get("adapter") || undefined }) });
     const t = await r.json();
+    if (t.data) {
+      Object.assign(D, t.data);
+      renderData();
+    }
     await fetch("/api/session/event", { method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ cls: "st", msg: `　· 分析目标: ${(t.analysis || "").split("/").pop()} ｜ 被分析源码: ${(t.adapter || "").split("/").pop()} ｜ 契约面: ${(t.srcDir || "").split("/").slice(-2).join("/")}` }) });
   } catch (e) { /* 忽略 */ }
@@ -696,29 +870,393 @@ async function refreshServeChip() {
   chip.classList.toggle("off", !running);
 }
 
+/* ---------- 数量总览: 跟随会话进度点亮（通用, 不预吹最终数字） ----------
+   gate 1=分析产出(n2 完成) → caps/verified/broken; gate 2=schema 投影(n3) → 工具面/functionSchemas;
+   gate 3=registry(n4b)。未到阶段显示 "—"；无会话时可手动「载入已产出数据」查看既有产物。 */
+let statsUnlocked = 0;
+function statsLevelFor(s) {
+  const st = (s && s.stages) || {};
+  const d = (id) => st[id] === "done" || st[id] === "skipped";
+  return d("n4b") ? 3 : d("n3") ? 2 : d("n2") ? 1 : 0;
+}
+function renderStats() {
+  const S = D.stats || {};
+  const cells = [
+    { v: S.totalCaps, lbl: "capabilities 总数", cls: "", gate: 1 },
+    { v: S.verified, lbl: "verified", cls: "ok", gate: 1 },
+    { v: S.broken, lbl: "broken（serve 略过）", cls: "bad", gate: 1 },
+    { v: S.serveTools, lbl: `serve 工具面（${S.active}＋${(S.serveTools || 0) - (S.active || 0)}）`, cls: "gold", gate: 2 },
+    { v: S.functionSchemas || S.serveTools, lbl: "上游 function schemas", cls: "ok", gate: 2 },
+    { v: S.registryTools, lbl: "车端 registry tools", cls: "", gate: 3 },
+  ];
+  $("stats").innerHTML = cells.map((c) => {
+    const locked = statsUnlocked < c.gate;
+    const num = locked
+      ? `<div class="num" style="color:#8aa0bd">—</div>`
+      : `<div class="num" data-count="${c.v ?? 0}">0</div>`;
+    return `<div class="metric${c.cls ? " " + c.cls : ""}">${num}<div class="lbl">${c.lbl}</div></div>`;
+  }).join("");
+  $("stats").querySelectorAll(".num[data-count]").forEach((el) => countUp(el, +el.dataset.count, 900));
+  if (statsUnlocked >= 1) {
+    $("mechrow").innerHTML = `机制分布 -- ${Object.entries(S.byMechanism || {})
+      .map(([k, v]) => `<b>${esc(k)}</b> ${v}`).join(" · ")}`;
+  } else {
+    $("mechrow").innerHTML = `机制分布 -- 随会话产出点亮${D.stats && (D.stats.totalCaps || 0) > 0
+      ? `（已检出产物数据, 可 <a href="#" id="stats-load" style="color:#2b6cb0">载入已产出数据</a>）` : ""}`;
+    const load = $("stats-load");
+    if (load) load.onclick = (e) => { e.preventDefault(); statsUnlocked = 3; renderStats(); };
+  }
+}
+
+/* ---------- PART 04 工具明细 · 交付物配对矩阵 + 详情抽屉(通用, 数据驱动, 缺产物优雅降级) ---------- */
+function fnDeliverableView() {
+  if (D.functionSchemaDeliverable && (D.functionSchemaDeliverable.functions || []).length)
+    return D.functionSchemaDeliverable;
+  if (Array.isArray(D.functionSchemas) && D.functionSchemas.length)
+    return { path: (D.sources && D.sources.functionSchema) || "", count: D.functionSchemas.length, functions: D.functionSchemas };
+  return null;
+}
+function regEntryMap() {
+  const m = new Map();
+  for (const t of (D.registry && D.registry.entries) || []) m.set(t.id, t);
+  return m;
+}
+let pairSel = null, pairQ = "", pairSt = "all", pairKeysBound = false, drawerOpen = false;
+function pairEntries() {
+  const fnv = fnDeliverableView();
+  const fnMap = new Map((fnv ? fnv.functions : []).map((f) => [f.name, f]));
+  const regMap = regEntryMap();
+  return (D.capabilities || [])
+    .filter((c) => c.status !== "broken")
+    .map((c) => ({ cap: c, fn: fnMap.get(c.id) || null, reg: regMap.get(c.id) || null }));
+}
+const ST_COLOR = { verified: "#3f7f55", probe: "#c8a66c", broken: "#9f5555" };
+/* ---- 交付 scope 勾选(默认全选; 变更后可落盘唤起 host codeagent) ---- */
+const scopeSel = new Set((D.capabilities || []).filter((c) => c.status !== "broken").map((c) => c.id));
+function scopeSync() {
+  const all = (D.capabilities || []).filter((c) => c.status !== "broken");
+  const n = all.filter((c) => scopeSel.has(c.id)).length;
+  const stat = $("scope-stat"); if (stat) stat.innerHTML = `交付 scope 已选 <b>${n}</b> / ${all.length} · 排除 <b>${all.length - n}</b> 项（排除项不进入 function-schema / registry）`;
+  const chkAll = $("scope-all"); if (chkAll) chkAll.checked = n === all.length;
+  const pmAll = $("pm-all"); if (pmAll) pmAll.checked = n === all.length;
+}
+function bindScope() {
+  document.addEventListener("change", (e) => {
+    if (e.target.classList && e.target.classList.contains("pm-check")) {
+      const id = e.target.dataset.scope;
+      if (e.target.checked) scopeSel.add(id); else scopeSel.delete(id);
+      scopeSync();
+    }
+  });
+  const toggleAll = (on) => {
+    (D.capabilities || []).filter((c) => c.status !== "broken").forEach((c) => on ? scopeSel.add(c.id) : scopeSel.delete(c.id));
+    document.querySelectorAll(".pm-check[data-scope]").forEach((c) => (c.checked = on));
+    scopeSync();
+  };
+  const a1 = $("scope-all"); if (a1) a1.addEventListener("change", () => toggleAll(a1.checked));
+  const a2 = $("pm-all"); if (a2) a2.addEventListener("change", () => toggleAll(a2.checked));
+  const go = $("scope-go");
+  if (go) go.addEventListener("click", async () => {
+    const caps = (D.capabilities || []).filter((c) => c.status !== "broken");
+    const included = caps.filter((c) => scopeSel.has(c.id)).map((c) => c.id);
+    const excluded = caps.filter((c) => !scopeSel.has(c.id)).map((c) => ({ id: c.id, reason: "用户在交付页勾选排除" }));
+    go.disabled = true; go.textContent = "落盘中…";
+    let path = "";
+    try {
+      const r = await fetch("/api/deliverable/scope", { method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ included, excluded }) });
+      const j = await r.json(); path = j.path || "";
+    } catch (err) { /* 本地 file:// 或后端旧版: 仍给出指令, path 用约定名 */ }
+    go.disabled = false; go.textContent = "确认 scope · 唤起 codeagent";
+    showScopeModal(included, excluded, path);
+  });
+}
+async function copyText(t) {
+  try { await navigator.clipboard.writeText(t); return true; } catch (e) {}
+  try { const ta = document.createElement("textarea"); ta.value = t; document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); return true; } catch (e) { return false; }
+}
+function showScopeModal(included, excluded, path) {
+  const file = path || "<产物目录>/scope-selection.json";
+  const cmd = `请按交付 scope 重新产出：读取 ${file}（included=${included.length} 项 / excluded=${excluded.length} 项），` +
+    `将 excluded 项从 analysis.json 的 capabilities 移除并记入 excludedFromTools（理由: 用户勾选排除），` +
+    `重跑 validate → 导出 function-schema.json → 生成 registry.json → 重新生成 viz data.js 并刷新本页。`;
+  const m = document.createElement("div"); m.className = "scope-modal";
+  m.innerHTML = `<div class="sm-card">
+    <h4>交付 scope 已确认 · 指令已复制</h4>
+    <div style="font-size:.82rem;color:var(--t2)">选择已落盘，<b>指令已自动复制到剪贴板</b>——切换到宿主 codeagent 粘贴发送即可，由它主持裁剪重出。</div>
+    <div class="sm-path">📄 ${esc(file)}</div>
+    <div class="sm-cmd">${esc(cmd)}</div>
+    <div class="sm-row">
+      <button id="sm-close">完成</button>
+      <button id="sm-copy" class="primary">重新复制</button>
+    </div></div>`;
+  document.body.appendChild(m);
+  copyText(cmd); // 确认即自动复制(无需手动点)
+  m.querySelector("#sm-close").addEventListener("click", () => m.remove());
+  m.querySelector("#sm-copy").addEventListener("click", async (ev) => {
+    const ok = await copyText(cmd);
+    ev.target.textContent = ok ? "✓ 已复制" : "复制失败,请手动选择";
+    setTimeout(() => (ev.target.textContent = "重新复制"), 1600);
+  });
+  m.addEventListener("click", (e) => { if (e.target === m) m.remove(); });
+  setTimeout(() => { if (document.body.contains(m)) m.remove(); }, 12000); // 12s 自动收起
+}
+/* ---- PRD 对照(通用: 无对照产物时优雅降级一行说明) ---- */
+function renderPrdCoverage() {
+  const el = $("prd-block"); if (!el) return;
+  const pc = D.prdCoverage;
+  if (!pc || !pc.items || !pc.items.length) {
+    el.innerHTML = `<div class="prd-absent">PRD 对照：本次输入未包含 PRD，或分析未产出对照表（prd-coverage.json）——如需逐条对照，把 PRD 放入输入后重跑分析。</div>`;
+    return;
+  }
+  const matched = pc.items.filter((i) => i.status === "matched" || i.status === "partial");
+  const gaps = pc.items.filter((i) => i.status === "prd-only");
+  const extraIds = new Set();
+  pc.items.forEach((i) => (i.capIds || []).forEach((c) => extraIds.add(c)));
+  const extras = (D.capabilities || []).filter((c) => c.status !== "broken" && !extraIds.has(c.id));
+  const li = (i, cls) => `<li class="${(i.capIds || []).length ? "clickable" : ""}" data-capid="${esc((i.capIds || [])[0] || "")}">
+      <div class="pi-t">${esc(i.title || i.id)} <span class="pi-tag">${esc(i.id || "")}${i.status === "partial" ? " · 部分" : ""}</span></div>
+      ${i.note ? `<div class="pi-n">${esc(i.note)}</div>` : ""}</li>`;
+  el.innerHTML = `
+    <div class="prd-h"><b>PRD 对照</b><span class="prd-src">${esc(pc.source || "")}</span></div>
+    <div class="prd-cols">
+      <div class="prd-col matched"><div class="pc-h">✓ PRD ↔ 代码 已对应 · ${matched.length}</div><ul>${matched.map((i) => li(i)).join("") || '<li><div class="pi-n">无</div></li>'}</ul></div>
+      <div class="prd-col gap"><div class="pc-h">⚠ PRD 有 · 代码无 · ${gaps.length}</div><ul>${gaps.map((i) => li(i)).join("") || '<li><div class="pi-n">无缺口</div></li>'}</ul></div>
+      <div class="prd-col extra"><div class="pc-h">◆ 代码有 · PRD 未提及 · ${extras.length}</div><ul>${extras.map((c) => `<li class="clickable" data-capid="${esc(c.id)}"><div class="pi-t">${esc(c.id)}</div><div class="pi-n">${esc((c.description || "").slice(0, 46))}…</div></li>`).join("") || '<li><div class="pi-n">无</div></li>'}</ul></div>
+    </div>`;
+  el.querySelectorAll("li.clickable[data-capid]").forEach((liEl) => liEl.addEventListener("click", () => {
+    const id = liEl.dataset.capid; if (id) openPairDrawer(id);
+  }));
+}
+function renderDeliverables() {
+  if (!$("deliverables")) return;
+  const fnv = fnDeliverableView();
+  const S = D.stats || {};
+  const seg = (n, role, file, star) =>
+    `<div class="dl-seg${star ? " star" : ""}"><div class="dl-n" data-count="${n}">0</div>
+      <div><div class="dl-role">${esc(role)}</div><div class="dl-file">${esc(file)}</div></div></div>`;
+  $("dl-strip").innerHTML =
+    seg(S.totalCaps ?? 0, "唯一真相源", ((D.sources && D.sources.analysis) || "analysis.json").split("/").pop()) +
+    seg(fnv ? fnv.count : 0, "FUNCTION SCHEMA", ((fnv && fnv.path) || "function-schema.json").split("/").pop(), true) +
+    seg(S.registryTools ?? 0, "REGISTRY", ((D.sources && D.sources.registry) || "registry.json").split("/").pop()) +
+    seg(S.serveTools ?? 0, "MCP 工具面", "serve tools/list");
+  const io = new IntersectionObserver((ents) => ents.forEach((en) => {
+    if (en.isIntersecting) {
+      en.target.querySelectorAll(".dl-n[data-count]").forEach((el) => countUp(el, +el.dataset.count, 700));
+      io.unobserve(en.target);
+    }
+  }), { threshold: 0.3 });
+  io.observe($("dl-strip"));
+  if (!pairSel) { const e0 = pairEntries()[0]; if (e0) pairSel = e0.cap.id; }
+  const nV = (D.capabilities || []).filter((c) => c.status === "verified").length;
+  const nP = (D.capabilities || []).filter((c) => c.status === "probe").length;
+  const nC = (D.capabilities || []).filter((c) => c.status !== "broken" && (c.scope || "core") === "core").length;
+  document.querySelectorAll(".pm-chip").forEach((ch) => {
+    const st = ch.dataset.st;
+    ch.textContent = st === "all" ? `全部 ${pairEntries().length}`
+      : st === "core" ? `核心 ${nC}`
+      : st === "platform" ? `平台 ${pairEntries().length - nC}`
+      : `${st} ${st === "verified" ? nV : nP}`;
+  });
+  renderMatrix();
+  renderPrdCoverage();
+  scopeSync();
+}
+const SCOPE_ST = { core: true, platform: true };
+function pairRowsFiltered() {
+  const q = pairQ.toLowerCase();
+  return pairEntries().filter((e) =>
+    (pairSt === "all" ? true : SCOPE_ST[pairSt] ? (e.cap.scope || "core") === pairSt : (e.cap.status || "probe") === pairSt) &&
+    (!q || e.cap.id.toLowerCase().includes(q) || (e.fn && e.fn.name || "").toLowerCase().includes(q)));
+}
+function renderMatrix() {
+  const body = $("pm-body"); if (!body) return;
+  const rows = pairRowsFiltered();
+  const all = pairEntries();
+  $("pm-count").textContent = `${rows.length} / ${all.length}`;
+  const foot = $("pm-foot");
+  if (foot) foot.innerHTML = `＋ media 内置 ${(D.mediaBuiltins || []).length}：<span class="pm-mono">${(D.mediaBuiltins || []).map((m) => m.id).join(" / ")}</span>（serve 直认, 不入 registry/analysis）`;
+  body.innerHTML = rows.map((e, i) => {
+    const c = e.cap, f = e.fn, r = e.reg;
+    const args = f && f.arguments ? Object.entries(f.arguments).map(([k, a]) =>
+      `<span class="pm-arg${a.required ? " req" : ""}" title="${esc(a.description || k)}">${esc(k)}</span>`).join("") : "";
+    const stc = ST_COLOR[c.status] || "#999";
+    return `<tr class="pm-row${c.id === pairSel ? " on" : ""}" data-id="${esc(c.id)}" style="animation:dl-in .4s ${Math.min(i * 16, 320)}ms both">
+      <td><input type="checkbox" class="pm-check" data-scope="${esc(c.id)}" ${scopeSel.has(c.id) ? "checked" : ""}></td>
+      <td title="${esc(c.sourceRef || "")}"><span class="pm-id"><span class="pm-dot" style="background:${stc};box-shadow:0 0 0 3px ${stc}22"></span>${esc(c.id)}</span></td>
+      <td><span class="pm-mech">${esc(c.mechanism || "execmd")}<i>·</i>${esc((c.safetyLevel || "").replace("readonly", "ro"))}</span></td>
+      <td>${args ? `<span class="pm-args">${args}</span>` : `<span class="pm-miss">未导出</span>`}</td>
+      <td>${r ? `<span class="pm-mono" title="${esc([r.pattern, r.dataClass, r.form].filter(Boolean).join(" · "))}">${esc(r.methodName || r.id)}</span>` : `<span class="pm-miss">—</span>`}</td>
+      <td>${(c.scope || c.deliverNote) ? `<span class="pm-scope ${esc(c.scope || "")}" title="归属: ${esc(c.scope || "?")}">${esc(c.scope === "core" ? "核心" : c.scope === "platform" ? "平台" : c.scope === "shared" ? "共享" : "?")}</span>${c.deliverNote ? `<span class="pm-note" title="${esc(c.deliverNote)}">${esc(c.deliverNote)}</span>` : ""}` : (f && r ? `<span class="pm-ok">✓</span>` : `<span class="pm-miss">—</span>`)}</td>
+    </tr>`;
+  }).join("") || `<tr><td colspan="6"><div class="pd-empty">无匹配能力</div></td></tr>`;
+}
+/* 迷你 markdown(交付说明用): ## 小标题 / - 列表 / 1. 列表 / **粗体** / 空行分段 */
+function mdLite(text) {
+  const esc2 = (t) => esc(t);
+  const lines = String(text || "").split(/\r?\n/);
+  let html = "", list = null;
+  const flush = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (const raw of lines) {
+    const line = raw.trimEnd();
+    if (!line.trim()) { flush(); continue; }
+    const inline = (t) => esc2(t).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
+    let m;
+    if ((m = line.match(/^#{1,3}\s+(.*)$/))) { flush(); html += `<h6>${inline(m[1])}</h6>`; }
+    else if ((m = line.match(/^[-*·]\s+(.*)$/))) {
+      if (list !== "ul") { flush(); html += "<ul>"; list = "ul"; }
+      html += `<li>${inline(m[1])}</li>`;
+    } else if ((m = line.match(/^\d+[.、)]\s+(.*)$/))) {
+      if (list !== "ol") { flush(); html += "<ol>"; list = "ol"; }
+      html += `<li>${inline(m[1])}</li>`;
+    } else { flush(); html += `<p>${inline(line)}</p>`; }
+  }
+  flush();
+  return html;
+}
+/* deliverReport 缺失时的结构化自动摘要(明确标注, 不冒充撰写) */
+function deliverReportAuto(c) {
+  const prd = (D.prdCoverage && D.prdCoverage.items || []).filter((i) => (i.capIds || []).includes(c.id));
+  const prdLine = prd.length
+    ? prd.map((i) => `${i.id} ${i.title}${i.status === "partial" ? "(部分)" : ""}`).join("；")
+    : (c.scope === "core" ? "PRD 未提及(超出范围项)" : "—");
+  const scopeZh = { core: "本 app 核心(自身设计目的内)", platform: "平台域(借道可达, 归属其他 app/平台)", shared: "显式共享" }[c.scope || "core"];
+  return `## 定位
+- **归属**: ${scopeZh}
+- **PRD 对应**: ${prdLine}
+## 覆盖与状态
+- **status**: ${c.status || "probe"}（${c.status === "verified" ? "已有溯源/实测证据" : "待复核"}）
+- **机制**: ${c.mechanism || "execmd"}${c.safetyLevel ? " · " + c.safetyLevel : ""}
+## 说明
+${c.deliverNote || "（一句话交付说明待补）"}
+
+*以上为系统依据现有字段自动摘要——详尽交付说明(deliverReport)由 host codeagent 撰写后在此呈现。*`;
+}
+function openPairDrawer(id) {
+  const e = pairEntries().find((x) => x.cap.id === id);
+  const dr = $("pdrawer"), back = $("pd-back");
+  if (!e || !dr) return;
+  const c = e.cap, f = e.fn, r = e.reg;
+  const params = f && f.arguments ? Object.entries(f.arguments).map(([k, a]) => `
+    <div class="pd-param">
+      <div class="pnr"><span class="pn${a.required ? "" : " optional"}">${esc(k)}</span><span class="pt">${esc(a.type || "")}</span></div>
+      ${a.description ? `<div class="pd2">${esc(a.description)}</div>` : ""}
+      ${a.options && a.options.length ? `<div class="opt">${a.options.map((v) => `<span class="ov">${esc(String(v))}</span>`).join("")}</div>` : ""}
+    </div>`).join("") : "";
+  const kv = (k, v) => v === undefined || v === null || v === "" ? "" : `<span class="k">${esc(k)}</span><span class="v">${esc(Array.isArray(v) ? v.join(" / ") : v)}</span>`;
+  dr.innerHTML = `
+    <div class="pd-head">
+      <button class="pd-close" aria-label="关闭">✕</button>
+      <div>
+        <span class="pd-tag st-${esc(c.status || "probe")}">${esc(c.status || "probe")}</span>
+        <span class="pd-tag">${esc(c.safetyLevel || "")}</span>
+        <span class="pd-tag star">注入上游 Agent</span>
+      </div>
+      <div class="pd-name">${esc(f ? f.name : c.id)}</div>
+      <div class="pd-sub">function-schema.json · ${esc(c.sourceRef || "")}</div>
+    </div>
+    <div class="pd-body">
+      <div class="pd-sec" style="animation-delay:40ms"><h5>交付说明 · DELIVERABLE REPORT</h5>
+        <div class="dr-report${c.deliverReport ? "" : " auto"}">${mdLite(c.deliverReport || deliverReportAuto(c))}</div>
+      </div>
+      ${f ? `<div class="pd-sec" style="animation-delay:60ms"><h5>PARAMETERS</h5>
+        <div class="pd-params">${params || '<div class="pd-param"><div class="pd2">无参数</div></div>'}</div></div>
+      <div class="pd-sec" style="animation-delay:140ms"><h5>DESCRIPTION</h5><div class="pd-desc">${esc(f.description || "")}</div></div>`
+        : `<div class="pd-sec" style="animation-delay:60ms"><h5>FUNCTION SCHEMA</h5><div class="pd-desc">未导出 — 运行 <code>mcp-pipeline schema --format bridge</code> 后呈现</div></div>`}
+      <div class="pd-sec" style="animation-delay:220ms"><h5>ANALYSIS · WIRE</h5><div class="pd-kv">
+        ${kv("domain/object/action", [c.domain, c.object, c.action])}${kv("mechanism", c.mechanism)}${kv("sourceRef", c.sourceRef)}
+        ${kv("methodName", c.methodName)}${kv("pattern", c.pattern)}${kv("dataClass", c.dataClass)}
+        ${kv("devicePaths", c.devicePaths)}${kv("form", c.form)}
+        ${kv("ccDomain", c.ccDomain)}${kv("ccFunction", c.ccFunction)}</div></div>
+      <div class="pd-sec" style="animation-delay:300ms"><h5>REGISTRY · SERVICE</h5><div class="pd-kv">
+        ${r ? kv("methodName", r.methodName) + kv("pattern", r.pattern) + kv("dataClass", r.dataClass) + kv("form", r.form) : "—"}
+        ${kv("servicePackage", c.servicePackage)}${kv("serviceClass", c.serviceClass)}${kv("bindAction", c.bindAction)}</div></div>
+    </div>`;
+  dr.querySelector(".pd-close").onclick = closePairDrawer;
+  dr.classList.add("show"); back.classList.add("show");
+  drawerOpen = true;
+  document.body.style.overflow = "hidden";
+}
+function closePairDrawer() {
+  $("pdrawer")?.classList.remove("show");
+  $("pd-back")?.classList.remove("show");
+  drawerOpen = false;
+  document.body.style.overflow = "";
+}
+function selectPair(id, open = true) {
+  pairSel = id;
+  renderMatrix();
+  if (open) openPairDrawer(id);
+  const on = document.querySelector(".pm-row.on");
+  if (on) on.scrollIntoView({ block: "nearest" });
+}
+function bindPairInteractions() {
+  const si = $("pm-search");
+  if (si) si.oninput = () => { pairQ = si.value.trim(); renderMatrix(); };
+  document.querySelectorAll(".pm-chip").forEach((ch) => {
+    ch.onclick = () => {
+      document.querySelectorAll(".pm-chip").forEach((x) => x.classList.remove("on"));
+      ch.classList.add("on");
+      pairSt = ch.dataset.st;
+      renderMatrix();
+    };
+  });
+  const body = $("pm-body");
+  if (body) body.addEventListener("click", (ev) => {
+    if (ev.target.closest(".pm-check")) return; // 勾选框点击只做勾选, 不唤出详情
+    const tr = ev.target.closest(".pm-row");
+    if (tr) selectPair(tr.dataset.id);
+  });
+  $("pd-back")?.addEventListener("click", closePairDrawer);
+  if (!pairKeysBound) {
+    pairKeysBound = true;
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape" && drawerOpen) { closePairDrawer(); return; }
+      if ((ev.key === "ArrowDown" || ev.key === "ArrowUp") && !/INPUT|TEXTAREA/.test(ev.target.tagName)) {
+        const sec = $("deliverables");
+        if (!sec) return;
+        const r = sec.getBoundingClientRect();
+        const visible = r.top < innerHeight && r.bottom > 0;
+        if (!visible) return;
+        ev.preventDefault();
+        const rows = pairRowsFiltered();
+        if (!rows.length) return;
+        const idx = rows.findIndex((x) => x.cap.id === pairSel);
+        const next = rows[Math.max(0, Math.min(rows.length - 1, idx + (ev.key === "ArrowDown" ? 1 : -1)))];
+        if (next) selectPair(next.cap.id, drawerOpen);
+      }
+    });
+  }
+}
+
 /* ---------- 渲染入口（置于所有 let/const 声明之后，避免暂时性死区） ---------- */
-function render() {
+function renderData() {
   const S = D.stats;
   $("ver-badge").textContent = "BRIDGE-" + (D.version || "");
   $("gen-at").textContent = (D.generatedAt || "").replace("T", " ").slice(0, 10);
+  // 身份信息数据驱动: 跟着本次输入的 analysis 走, 不硬编码应用名
+  if (D.title) {
+    const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const h1 = $("page-h1");
+    if (h1) h1.innerHTML = esc(D.title.input || "应用源码") + '<span style="color:#233b5d"> → ' + esc(D.title.output || "MCP 工具套件") + "</span>";
+    document.title = (D.app && D.app.name ? D.app.name + " · " : "") + "源码至 MCP 生成管线（可视化跟随）";
+  }
+  if (D.sources && D.sources.analysis) {
+    const m = $("meta-src");
+    if (m) m.textContent = D.sources.analysis;
+  }
 
-  const m = (num, lbl, cls) =>
-    `<div class="metric${cls ? " " + cls : ""}"><div class="num" data-count="${num}">0</div><div class="lbl">${lbl}</div></div>`;
-  $("stats").innerHTML = [
-    m(S.totalCaps, "capabilities 总数"),
-    m(S.verified, "verified", "ok"),
-    m(S.broken, "broken（serve 略过）", "bad"),
-    m(S.serveTools, "serve 工具面（27＋4）", "gold"),
-    m(S.registryTools, "车端 registry tools"),
-  ].join("");
-  $("stats").querySelectorAll(".num[data-count]").forEach((el) => countUp(el, +el.dataset.count, 900));
-  $("mechrow").innerHTML = `机制分布 -- ${Object.entries(S.byMechanism || {})
-    .map(([k, v]) => `<b>${esc(k)}</b> ${v}`).join(" · ")}`;
+  renderStats();
 
   renderFlow(S);
   renderSteps(S);
-  renderPanels();
-  renderTools();
+  renderDeliverables();
+  bindScope();
+  bindPairInteractions();
+}
+
+function render() {
+  renderData();
 
   /* 可视化跟随：载入即订阅会话（skill 执行驱动；刷新不丢进度） */
   window.addEventListener("beforeunload", () => {
@@ -863,6 +1401,113 @@ if (!D) {
   render(performance.now());
   requestAnimationFrame(animate);
   setState("idle");
+})();
+</script>
+
+<div id="e2e-overlay" hidden>
+  <iframe id="e2e-frame" title="cockpit"></iframe>
+</div>
+<script>
+/* ── 端到端视图: 同页切换 + URL 同步(/cockpit) — 单端口体验（通用）──
+   cockpit 经后端同源代理 /e2e/* 提供(后端按需自动拉起网关: 首次自动安装/构建/配置,
+   无 LLM key 降级 mock); 网关就绪前显示启动阶段而非死 iframe。?cockpit= 仍可直指外部地址。 */
+(function(){
+  const cockpitParam = new URLSearchParams(location.search).get("cockpit");
+  const ov = document.getElementById("e2e-overlay");
+  const frame = document.getElementById("e2e-frame");
+  const entry = document.getElementById("e2e-entry");
+  let pushed = false;
+  let cockpitUrl = cockpitParam || "/e2e/cockpit";
+  let probeAt = 0, probeOk = false, probeInfo = null;
+  const isE2E = () => location.pathname === "/cockpit";
+  async function resolveCockpit() {
+    if (cockpitParam) return { ok: true, url: cockpitParam };
+    if (Date.now() - probeAt < 5000) return { ok: probeOk, url: cockpitUrl, info: probeInfo };
+    probeAt = Date.now();
+    try {
+      const r = await fetch("/api/e2e", { cache: "no-store" });
+      const j = await r.json();
+      const g = (j && j.gateway) || {};
+      if (g.url) cockpitUrl = g.url;
+      probeOk = g.ok === true;
+      probeInfo = g;
+    } catch (e) { probeOk = false; probeInfo = null; }
+    return { ok: probeOk, url: cockpitUrl, info: probeInfo };
+  }
+  function showDown(info) {
+    try { if (frame.contentWindow) frame.src = "about:blank"; } catch (e) {}
+    let panel = document.getElementById("e2e-down");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.id = "e2e-down";
+      panel.style.cssText = "position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#0e1726;color:#cfe0f5;font:14px/1.8 system-ui;padding:24px;text-align:center";
+      ov.appendChild(panel);
+    }
+    const starting = info && info.starting;
+    const needsKey = info && info.needsKey;
+    const phaseZh = { install: "安装依赖(首次约 1 分钟)", build: "构建 e2e", start: "启动网关", bootstrap: "准备环境" };
+    const phase = info && info.phase ? (phaseZh[info.phase] || info.phase) : "";
+    const log = ((info && info.log) || []).slice(-4);
+    panel.innerHTML =
+      `<div style="font-size:17px;font-weight:600">${needsKey ? "需要 LLM API key" : starting ? "端到端环境启动中…" : "端到端网关未启动"}</div>` +
+      (needsKey
+        ? `<div style="opacity:.8;max-width:560px">端到端对话为真实 LLM 调用, 需要阿里云 DashScope 的 <b>QWEN_API_KEY</b>(环境变量未检出)。<br>` +
+          `在下方粘贴 key — 仅保存在本机后端<b>内存</b>中, 不写入磁盘/仓库; 或自行设置环境变量后重启 viz 后端。</div>` +
+          `<div style="display:flex;gap:8px;margin-top:4px">` +
+          `<input id="e2e-key" type="password" placeholder="sk-..." style="width:320px;padding:7px 10px;border:1px solid #4b6f9e;border-radius:6px;background:#132038;color:#cfe0f5;font:13px Consolas,monospace" />` +
+          `<button id="e2e-key-submit" style="padding:6px 18px;border:1px solid #4b6f9e;border-radius:6px;background:#1c334f;color:#cfe0f5;cursor:pointer">提交并启动</button></div>`
+        : (phase ? `<div style="color:#7fb2ff">阶段：${phase}</div>` : "") +
+          (starting ? `<div style="opacity:.7">后端正在自动准备网关（首次使用含依赖安装与构建），本页每 5 秒自动重试</div>`
+                    : `<div style="opacity:.7">后端将自动拉起网关；若长时间未就绪，请检查 viz 后端日志</div>`) +
+          (log.length ? `<div style="font:12px/1.7 Consolas,monospace;opacity:.6;max-width:720px;white-space:pre-wrap">${log.map((l) => esc0(l)).join("<br>")}</div>` : "")) +
+      `<button id="e2e-retry" style="margin-top:8px;padding:6px 22px;border:1px solid #4b6f9e;border-radius:6px;background:#1c334f;color:#cfe0f5;cursor:pointer">${needsKey ? "我已设置环境变量, 重试" : "立即重试"}</button>`;
+    const submit = document.getElementById("e2e-key-submit");
+    if (submit) submit.onclick = async () => {
+      const v = (document.getElementById("e2e-key") || {}).value || "";
+      submit.textContent = "提交中…";
+      try {
+        await fetch("/api/e2e/key", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ key: v }) });
+      } catch (e) { /* 忽略, 轮询接管 */ }
+      probeAt = 0;
+      show(true);
+    };
+    const retry = document.getElementById("e2e-retry");
+    if (retry) retry.onclick = () => { probeAt = 0; show(true); };
+  }
+  function esc0(s) { return String(s).replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c])); }
+  async function show(push){
+    ov.hidden = false;
+    const { ok, url, info } = await resolveCockpit();
+    const down = document.getElementById("e2e-down");
+    if (down) down.remove();
+    if (!ok) { showDown(info); }
+    else { if (frame.getAttribute("src") !== url) frame.src = url; }
+    if (push && !isE2E()){
+      history.pushState({ e2e: true }, "", `/cockpit`);
+      pushed = true;
+    }
+  }
+  function hide(){ ov.hidden = true; }
+  window.__showE2E = show; // 供会话轮询的收尾自动切换调用(POST /api/e2e/show 信号)
+  entry.addEventListener("click", e => { e.preventDefault(); show(true); });
+  function leave(){
+    if (pushed || document.referrer) history.back();
+    else location.replace("/pipeline.html");
+  }
+  window.addEventListener("message", (e) => {
+    let origin = "";
+    try { origin = new URL(cockpitUrl, location.origin).origin; } catch (err) { origin = ""; }
+    if (e.data === "bridge:e2e-back" && origin && e.origin === origin) leave();
+  });
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && isE2E()) leave();
+  });
+  window.addEventListener("popstate", () => { isE2E() ? show(false) : hide(); });
+  if (isE2E()) show(false);
+  // 启动中/未就绪期间每 5s 静默重探, 就绪后自动装载 cockpit
+  setInterval(() => {
+    if (!ov.hidden && document.getElementById("e2e-down")) show(false);
+  }, 5000);
 })();
 </script>
 </body>

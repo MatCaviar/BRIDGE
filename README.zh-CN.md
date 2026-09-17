@@ -7,7 +7,7 @@
 **B**uilding **R**eal-device **I**nterfaces via **D**eterministic **G**ated **E**xecution
 （基于确定性门控执行构建真机接口）
 
-`analyze` › `curate` › `scaffold` › `generate` › `gates` › `build`
+`bridge-analyze` › `validate-analysis` › `serve` › `invoke`
 
 ![version](https://img.shields.io/badge/version-0.1.23-0066cc)
 ![dual-end](https://img.shields.io/badge/ends-Claude%20Code%20%7C%20Codex-7c3aed)
@@ -30,8 +30,7 @@
 **Pipeline**——每一步均为确定性 CLI 子命令或智能体 skill：
 
 ```
-validate › analyze › [curate] › scaffold › generate › test › build › register › verify 🟢
-  (CLI)     (skill)   (skill)    (CLI)    (skill+gates) (CLI)  (CLI)   (CLI)     (CLI)
+输入任意 app › bridge-analyze 产出 analysis.json › validate-analysis 校验 › serve 投影 MCP 工具 › invoke 上车执行 🟢
 ```
 
 进度持久化于 `.mcp-pipeline/<app>/state.json`，支持断点续跑——`--from`、`--only`、`--step`、`--batch`。
@@ -107,7 +106,7 @@ mcp-pipeline schema_preview <analysis.json> [<rpc/config.json>] --output tools-s
 
 1. `tools-schema.json` 精确地、各一次地暴露每个选中能力。
 2. 每个工具都有具体的描述、具体的输入 schema、正确的枚举值与安全 annotation。
-3. `validate`、`validate_config`、`wire_check`、`test`、`build`、`verify` 全部通过。
+3. `validate-analysis.mjs`、`validate_config`、`wire_check`、`test`、`build`、`verify` 全部通过。
 4. `verify` 证明的是业务工具调用，而非仅 `health_check`。
 5. `car-side/` 可直接交付给设备端同事，无需其逆向 pipeline 内部。
 
@@ -125,6 +124,14 @@ mcp-pipeline schema_preview <analysis.json> [<rpc/config.json>] --output tools-s
 | **自包含** | CLI 经 skill-base 相对路径运行；`framework/` + `cli/` 依赖在首次会话自动安装并构建。 |
 
 ## 📥 安装与运行
+
+**30 秒首次体验（无需安装任何东西）**：`git clone` 本仓库后直接运行
+
+```bash
+node viz/run.mjs --open
+```
+
+可视化页在默认浏览器自动打开（内置仓库样例数据）；点击「▶ 端到端测试」即自动安装依赖 → 构建 → 生成配置 → 拉起网关（缺 LLM key 时页面会询问），全程零手动步骤。对任意 app 做正式分析请走下方插件流程（bridge-analyze skill 会自动把可视化切到该项目）。
 
 **Claude Code**
 
@@ -146,8 +153,8 @@ mcp-pipeline schema_preview <analysis.json> [<rpc/config.json>] --output tools-s
 典型运行形态：
 
 ```bash
-# 确定性检查 / 生成
-mcp-pipeline validate <analysis.json>
+# analysis 校验 / 确定性生成
+node skills/bridge-analyze/validate-analysis.mjs <analysis.json>
 mcp-pipeline scaffold <analysis.json> --output <server>
 
 # 宿主智能体判断产物 + 确定性闸门
@@ -210,7 +217,7 @@ mcp-pipeline scaffold <analysis.json> --output <dir> --selection .mcp-pipeline/<
 生成的 server 经 adb / file 桥驱动车机。真实设备响应前需：
 
 1. **同事**构建并安装车端 `RpcEngine.ts`，并注册 `page://<app>/rpcagent` manifest page——二者皆产出于 `car-side/`。
-2. 对设备的 **`adb -host`** 可达性。
+2. 对设备的 **`adb -host`** 可达性。仓库仅内置 Windows 版 adb（`tools/adb/adb.exe`）；**macOS/Linux 需自备 adb 并加入 PATH**（如 `brew install android-platform-tools`），或用 `BRIDGE_ADB` 指定路径。
 3. **ZebraAlfred** 保活（或等价手段）——否则设备休眠，sendlink 会间歇性返回 exit `-1`。
 
 手头没有设备？本地验证始终可用：`mcp-pipeline verify --dir <server>`（安装 + tsc + 工具响应性 + 桥就绪性）。
@@ -229,8 +236,7 @@ im-mcp-codeagent/
 │   ├── assets/           car-rpc-engine.ts.template（内嵌、去硬编码）
 │   └── bin/mcp-pipeline.js
 ├── framework/            @im/mcp-server-framework（共享 dispatch 核心：constructDbusCall / …）
-├── tools/adb/            内嵌 adb（自包含；见 LICENSE 注）
-└── schema/               analysis.schema.json + fixtures
+└── tools/adb/            内嵌 adb（自包含；见 LICENSE 注）
 ```
 
 CLI 经 **skill-base 相对路径**（`${SKILL_DIR}/../../cli/bin/mcp-pipeline.js`）运行——自包含，不依赖 PATH / 全局链接。
@@ -266,5 +272,18 @@ MIT——见 [LICENSE](LICENSE)。`tools/adb/` 内嵌 Google 的 adb，遵循其
 | **车端执行器源码** | `bridge-executor/` | 五机制分派 + 手写 binder 契约。 |
 | **工具脚本/移交文档/本地ASR** | `tools/` `handoff/` `asr/` | car_invoke、车控57候选、移交说明、faster-whisper。 |
 
-E2E 快速开始：先起 `asr/asr-whisper-server.py`，再 `cd e2e && npm install && npm run dashboard -- --config config-cockpit.yaml`，浏览器开 `http://localhost:3000/cockpit`。
+E2E 快速开始（两种）：**一键** — 打开可视化页 `http://localhost:8650/pipeline.html` 点「端到端测试」，网关/依赖/配置自动拉起（缺 LLM key 时页面询问，项目模式自动指向本次分析产物）；**手动** — 先起 `asr/asr-whisper-server.py`，再 `cd e2e && npm install && QWEN_API_KEY=<key> npm run dashboard -- --config config-cockpit.yaml`，浏览器开 `http://localhost:3000/cockpit`。
 凭据与逆向素材不随仓库分发，见 `handoff/` 与 `reverse/README.md`。
+
+
+## 📮 问题反馈（各团队使用 BRIDGE 时）
+
+执行中遇到**真正值得讨论优化的问题**（机制缺陷/误导文档/通用能力缺口/改进构想），codeagent 可按需记录到 `<产物目录>/feedback/`（标准 JSON，自带环境上下文）——按需使用、宁缺毋滥，已知限制与可自行绕过的小问题不必上报。如记录了反馈，收尾统一上报：
+
+```bash
+node skills/bridge-analyze/feedback.mjs submit
+```
+
+- **自动建 Issue**：设置环境变量 `BRIDGE_FEEDBACK_TOKEN`（GitHub 细粒度 PAT，仅授予本仓库 `Issues: Read and write`，申请后由 BRIDGE 团队分发/自行创建）→ 反馈自动进入 `MatCaviar/BRIDGE` Issues，带 `[feedback][类型][严重度]` 标签，团队统一处理；
+- **无凭证降级**：自动打包 `feedback-bundle-*.md`，把它发给 BRIDGE 团队即可；
+- 手动记录：`feedback.mjs new --type bug --severity major --title … --detail …`（详见 `--help`）。

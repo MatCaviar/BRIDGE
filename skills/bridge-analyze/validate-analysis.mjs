@@ -29,6 +29,7 @@ const VALID_TYPES = new Set(["string", "int", "long", "number", "boolean", "arra
 const VALID_STATUS = new Set(["verified", "probe", "broken"]);
 const VALID_SAFETY = new Set(["readonly", "normal", "broken", "p_gear_required", "p_gear_and_confirm", "p_gear_and_network"]);
 const VALID_MECH = new Set(["aidl", "execmd", "media", "mapnav", "carcontrol", "intent"]);
+const EXECUTOR_DEVICE_SOURCES = new Set(["vin"]);
 const BUILTIN_MEDIA = new Set(["media_next", "media_prev", "media_play", "media_pause"]);
 
 // app
@@ -74,20 +75,38 @@ for (const [i, c] of caps.entries()) {
   const m = c.mechanism;
   if (!m) { warns.push(`${at}: 缺 mechanism(车端执行字段; serve 忽略但建议补全)`); }
   else if (!VALID_MECH.has(m)) { errors.push(`${at}: mechanism 非法 '${m}'`); }
+  if (c.scope && !["core", "platform", "shared"].includes(c.scope)) warns.push(`${at}: scope 非法 '${c.scope}'(core|platform|shared)`);
+  if (!c.scope) warns.push(`${at}: 缺 scope 归属分级(core 本app核心 / platform 平台域 / shared 共享)`);
+  if (!c.deliverNote) warns.push(`${at}: 缺 deliverNote 交付说明(PRD对应/覆盖/未决 一句话)`);
+  if (!c.deliverReport) warns.push(`${at}: 缺 deliverReport 详尽交付说明(6段结构: 定位/PRD/参数依据/执行链/验证证据/未决)`);
   else if (m === "execmd") {
+    if (!c.servicePackage || !c.serviceClass) errors.push(`${at}: execmd 缺 servicePackage/serviceClass`);
     if (!c.methodName) errors.push(`${at}: execmd 缺 methodName`);
     if (c.pattern && !["none", "scalar", "dataclass", "envelope"].includes(c.pattern)) errors.push(`${at}: pattern 非法 '${c.pattern}'`);
     if (c.pattern === "dataclass" && !c.dataClass) warns.push(`${at}: dataclass 建议声明 dataClass`);
     for (const dp of c.devicePaths ?? []) {
-      // devicePaths 是注入路径(如 body.vin); 路径中出现的设备源名(vin)必须在 app.deviceSources
+      // 执行器按路径末段解析设备源；声明和内置 resolver 必须同时覆盖该名称。
       const segs = dp.split(".");
-      if (!segs.some((s) => deviceSources.has(s)))
+      const source = segs.at(-1);
+      if (!source || !deviceSources.has(source))
         errors.push(`${at}: devicePaths '${dp}' 未引用 app.deviceSources 中的设备源(${[...deviceSources].join("/") || "无"})`);
+      else if (!EXECUTOR_DEVICE_SOURCES.has(source))
+        errors.push(`${at}: devicePaths '${dp}' 使用了执行器不支持的设备源 '${source}'`);
     }
   } else if (m === "carcontrol") {
+    if (!c.servicePackage || !c.serviceClass) errors.push(`${at}: carcontrol 缺 servicePackage/serviceClass`);
     if (!c.ccFunction) errors.push(`${at}: carcontrol 缺 ccFunction`);
   } else if (m === "mapnav") {
+    if (!c.servicePackage || !c.serviceClass) errors.push(`${at}: mapnav 缺 servicePackage/serviceClass`);
     if (!c.bindAction) warns.push(`${at}: mapnav 建议声明 bindAction(部分服务要求 action 匹配)`);
+  } else if (m === "aidl") {
+    if (!c.servicePackage || !c.serviceClass) errors.push(`${at}: aidl 缺 servicePackage/serviceClass`);
+    if (!c.interfaceClass) errors.push(`${at}: aidl 缺 interfaceClass`);
+  } else if (m === "intent") {
+    if (!c.component && !c.intentScreens) errors.push(`${at}: intent 至少需要 component 或 intentScreens`);
+    if (c.intentScreens && (!c.intentScreens.pkg || !c.intentScreens.byDisplay || Object.keys(c.intentScreens.byDisplay).length === 0)) {
+      errors.push(`${at}: intentScreens 需要 pkg 和非空 byDisplay`);
+    }
   }
 }
 

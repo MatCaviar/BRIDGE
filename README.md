@@ -6,7 +6,7 @@
 
 **B**uilding **R**eal-device **I**nterfaces via **D**eterministic **G**ated **E**xecution
 
-`analyze` › `curate` › `scaffold` › `generate` › `gates` › `build`
+`bridge-analyze` › `validate-analysis` › `serve` › `invoke`
 
 ![version](https://img.shields.io/badge/version-0.1.23-0066cc)
 ![dual-end](https://img.shields.io/badge/ends-Claude%20Code%20%7C%20Codex-7c3aed)
@@ -29,13 +29,13 @@ The pipeline below lays out the stages; the figure after it shows who does what 
 **Pipeline** — every step is a deterministic CLI subcommand or an agent skill:
 
 ```
-validate › analyze › [curate] › scaffold › generate › test › build › register › verify 🟢
+输入任意 app(源码/APK/PRD/行为观察) › bridge-analyze 产出 analysis.json › validate-analysis 校验 › serve 投影为 MCP 工具 › invoke 上车执行 🟢
   (CLI)     (skill)   (skill)    (CLI)    (skill+gates) (CLI)  (CLI)   (CLI)     (CLI)
 ```
 
 Progress persists in `.mcp-pipeline/<app>/state.json` for resume — `--from`, `--only`, `--step`, `--batch`.
 
-> The two gates (`validate_config` + `wire_check`) are inline sub-steps of `generate`, retried until both pass before the pipeline advances. `[curate]` is optional.
+> The skill is executed autonomously by the host codeagent; validation is deterministic (`validate-analysis.mjs`). Registry (car-side dispatch table) is derived from the same analysis — one artifact, dual consumption (serve projection + on-car registry).
 
 **The generation process.** Who does what: the host agent supplies judgment (extraction, wire authoring), the CLI is deterministic (scaffold, gates). Each capability is mapped to one tool definition — `name ← id`, `inputSchema ← params`, `annotations ← safety`.
 
@@ -106,7 +106,7 @@ Done means:
 
 1. `tools-schema.json` exposes every selected capability exactly once.
 2. Every tool has a concrete description, concrete input schema, correct enum values, and safety annotations.
-3. `validate`, `validate_config`, `wire_check`, `test`, `build`, and `verify` all pass.
+3. `validate-analysis.mjs`, `validate_config`, `wire_check`, `test`, `build`, and `verify` all pass.
 4. `verify` proves business-tool calls, not only `health_check`.
 5. `car-side/` can be handed to the device-side colleague without reverse-engineering the pipeline internals.
 
@@ -125,24 +125,32 @@ Full contract: [`docs/DELIVERABLE_CONTRACT.md`](docs/DELIVERABLE_CONTRACT.md).
 
 ## 📥 Install & run
 
+**30-second first run (nothing to install)** — after `git clone`, just:
+
+```bash
+node viz/run.mjs --open
+```
+
+The viz page opens in your default browser (bundled sample data); click "▶ 端到端测试" and deps → build → config → gateway are all auto-bootstrapped (the page asks for the LLM key if missing). Zero manual steps. To analyze your own app, use the plugin flow below — bridge-analyze switches the visualization to your project automatically.
+
 **Claude Code**
 
 ```bash
-/plugin marketplace add https://github.com/MatCaviar/im-mcp-codeagent.git
+/plugin marketplace add https://github.com/MatCaviar/BRIDGE.git
 /plugin install im-mcp-codeagent
 ```
 
 First session start auto-installs `cli/` deps and builds `cli/dist` (idempotent).
 
-Entry points — the `bridge-analyze` skill (analysis) and the CLI (`validate` · `serve` · `invoke`). For the voice E2E loop (gateway + cockpit), see the 2026-08 section below.
+Entry points — the `bridge-analyze` skill (analysis + validation) and the CLI (`serve` · `invoke`). For the voice E2E loop (gateway + cockpit), see the 2026-08 section below.
 
 **Codex** reads the mirrored `.codex-plugin/plugin.json` (dual-end).
 
 Typical run shape:
 
 ```bash
-# deterministic checks / generation
-mcp-pipeline validate <analysis.json>
+# analysis validation / deterministic generation
+node skills/bridge-analyze/validate-analysis.mjs <analysis.json>
 mcp-pipeline scaffold <analysis.json> --output <server>
 
 # host-agent judgment product + deterministic gates
@@ -160,18 +168,11 @@ Normal plugin users usually enter through `/mcp-pipeline`; the lower-level CLI c
 
 ## 🧩 Capability selection
 
-Most apps expose far more capabilities than you want to MCP-ify. After install and initial `analyze`, **curate** lets you choose the subset — the user's pick is the first priority.
+Most apps expose far more capabilities than you want to MCP-ify. Selection happens **in the analysis itself** (no separate curate step):
 
-```bash
-# 1. Enumerate candidates deterministically (writes nothing)
-mcp-pipeline curate <analysis.json> [--prd <prd.md>]
-
-# 2. /mcp-curate proposes a subset, you choose → writes selection.json
-# 3. Scaffold generates only the chosen capabilities
-mcp-pipeline scaffold <analysis.json> --output <dir> --selection .mcp-pipeline/<app>/selection.json
-```
-
-`selection.json = { "selected": ["<cap.id>", …] }`. Re-pick any time — the generate-layer regenerates, while `conf/config.yaml` and `rpc/config.json` are preserved.
+- `capabilities[].status` — `verified` / `probe` / `broken`; serve skips `broken` by default (`--include-broken` to override)
+- Drop or keep a capability by editing `analysis.json` and re-running `validate-analysis.mjs` — the file is the single source of truth, consumed by both `serve` (tool surface) and the car-side registry
+- Callback-registration style methods (non-scalar binder params) are recorded as excluded with reasons, not silently dropped
 
 ## 🔄 Update (already installed)
 
@@ -205,7 +206,7 @@ Verify the installed version:
 The generated server drives the car over an adb / file bridge. Before a real device responds:
 
 1. **Colleague** builds + installs the car-side `RpcEngine.ts` and registers the `page://<app>/rpcagent` manifest page — both emitted under `car-side/`.
-2. **`adb -host`** reachability to the device.
+2. **`adb -host`** reachability to the device. The repo bundles a Windows adb (`tools/adb/adb.exe`); **macOS/Linux users need adb on PATH** (e.g. `brew install android-platform-tools`) or set `BRIDGE_ADB` to its path.
 3. **ZebraAlfred** keep-alive (or equivalent) — otherwise the device sleeps and sendlink intermittently returns exit `-1`.
 
 No device handy? Local verification always works: `mcp-pipeline verify --dir <server>` (install + tsc + tool responsiveness + bridge readiness).
@@ -219,12 +220,11 @@ im-mcp-codeagent/
 ├── skills/               bridge-analyze (analyze → analysis.json, with validator)
 ├── hooks/                SessionStart → build cli (run-hook.cmd → session-init.sh)
 ├── cli/                  @im/mcp-pipeline-cli — deterministic Node
-│   ├── src/commands/     validate · serve · invoke
+│   ├── src/commands/     serve · invoke
 │   └── bin/mcp-pipeline.js
 │   └── bin/mcp-pipeline.js
 
-├── tools/adb/            bundled adb (self-contained; see LICENSE note)
-└── schema/               analysis.schema.json + fixtures
+└── tools/adb/            bundled adb (self-contained; see LICENSE note)
 ```
 
 The CLI runs via a **skill-base-relative path** (`${SKILL_DIR}/../../cli/bin/mcp-pipeline.js`) — self-contained, no PATH / global-link dependency.
@@ -254,9 +254,9 @@ node scripts/check-manifests.js             # claude / codex manifest drift guar
 | **移交文档** | `handoff/` | 移交说明 + NEXT STEPS |
 | **本地 ASR** | `asr/` | faster-whisper 中文识别(端口 8765) |
 
-**E2E 快速开始**：`cd e2e && npm install && QWEN_API_KEY=<key> npm run dashboard -- --config config-cockpit.yaml`（先起 `asr/asr-whisper-server.py`），浏览器 `http://localhost:3000/cockpit` 点 🎤 说话。
+**E2E quick start** (two ways): **one-click** — open the viz page `http://localhost:8650/pipeline.html` and click "端到端测试"; gateway/deps/config are auto-bootstrapped (the page asks for the LLM key if missing, and points serve at the current analysis in project mode). **manual** — `cd e2e && npm install && QWEN_API_KEY=<key> npm run dashboard -- --config config-cockpit.yaml` (start `asr/asr-whisper-server.py` first), then open `http://localhost:3000/cockpit` and talk to the 🎤.
 
-**规格对齐**：`schema/analysis.schema.json` 已扩展支持 mechanism 等新字段（sdkCalls/app.domain/entryFile 降为可选）——新旧 analysis 均可通过旧 `validate`；新流程推荐用 bridge-analyze 自带校验器。
+**单一校验入口**：analysis 规格由 `skills/bridge-analyze/validate-analysis.mjs` 校验；CLI 只负责 `serve` / `invoke`，避免旧 schema 与 E2E 规格漂移。
 
 **工具规格流（唯一真相源）**：`e2e/bridge-analysis.json`(serve 字段+机制字段) → `node e2e/analysis-to-registry.mjs` 生成车端 registry → 校验 `node skills/bridge-analyze/validate-analysis.mjs e2e/bridge-analysis.json`。
 

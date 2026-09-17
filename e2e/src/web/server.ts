@@ -13,11 +13,15 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import { EventEmitter } from "node:events";
 import express from "express";
+import type { Response } from "express";
 import { loadConfig } from "../config.js";
 import { McpConnector } from "../mcp/connector.js";
 import { createLLMClient } from "../llm/factory.js";
 import { runObservable } from "./observable.js";
 import type { DashboardEvent } from "./events.js";
+
+const E2E_ROOT = path.resolve(import.meta.dirname, "../..");
+const ASR_URL = process.env.BRIDGE_ASR_URL || "http://127.0.0.1:8765/asr";
 
 // ---------------------------------------------------------------------------
 // Config
@@ -25,7 +29,7 @@ import type { DashboardEvent } from "./events.js";
 
 function parseArgs(): { configPath: string; port: number } {
   const args = process.argv.slice(2);
-  let configPath = path.resolve("config-qwen.yaml");
+  let configPath = path.join(E2E_ROOT, "config-cockpit.yaml");
   let port = 3000;
 
   for (let i = 0; i < args.length; i++) {
@@ -55,6 +59,9 @@ interface Session {
   readonly buffer: DashboardEvent[];
   status: "running" | "completed" | "error";
   sseClientCount: number;
+  /** 登记字段(供 /api/sessions 与 cockpit 自动跟随) */
+  startedAt?: string;
+  message?: string;
 }
 
 const SESSION_TTL_MS = 120_000;
@@ -85,7 +92,20 @@ function hasActiveSession(): boolean {
 // ---------------------------------------------------------------------------
 
 const app = express();
-app.use(express.json());
+// body 健壮解码: 先原始缓冲, JSON 内容严格 UTF-8、失败按 GBK 重解码(Windows 控制台/curl 常以 GBK 发中文)
+const __utf8Strict = new TextDecoder("utf-8", { fatal: true });
+const __gbkDecoder = new TextDecoder("gbk");
+app.use(express.raw({ type: () => true, limit: "50mb" }));
+app.use(((req: express.Request, _res: express.Response, next: express.NextFunction) => {
+  const ct = String(req.headers["content-type"] || "");
+  if (ct.includes("application/json") && Buffer.isBuffer(req.body)) {
+    let text: string;
+    try { text = __utf8Strict.decode(req.body); }
+    catch { try { text = __gbkDecoder.decode(req.body); } catch { text = req.body.toString("utf-8"); } }
+    try { req.body = text ? JSON.parse(text) : {}; } catch { req.body = {}; }
+  }
+  next();
+}) as express.RequestHandler);
 
 // Health check
 app.get("/api/health", (_req, res) => {
@@ -93,7 +113,20 @@ app.get("/api/health", (_req, res) => {
 });
 
 // Start a new orchestration session
-app.post("/api/run", (req, res) => {
+app.post("/api/run", async (req, res) => {
+  // HTTP 先于 MCP 发现就绪(listen 不等 connectAll) — run 必须等工具注册表填充完成,
+  // 否则早到的请求会以 "No MCP tools discovered" 失败(自动端到端测试实测发现的竞态)
+  if (configState.connectPromise) {
+    try {
+      await Promise.race([
+        configState.connectPromise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("MCP servers not ready (120s)")), 120000)),
+      ]);
+    } catch (err: unknown) {
+      res.status(503).json({ error: err instanceof Error ? err.message : String(err) });
+      return;
+    }
+  }
   if (hasActiveSession()) {
     res.status(409).json({ error: "A session is already running. Please wait." });
     return;
@@ -107,11 +140,16 @@ app.post("/api/run", (req, res) => {
 
   const { sessionId, emitter } = createSession();
 
+  // 会话登记(供 cockpit 自动跟随 agent 驱动的测试回合): 记录首条用户消息与时间
+  const session = sessions.get(sessionId)!;
+  session.startedAt = new Date().toISOString();
+  session.message = message.trim().slice(0, 120);
+
   // Buffer events so late-connecting SSE clients can still get them
   emitter.on("event", (event: DashboardEvent) => {
-    const session = sessions.get(sessionId);
-    if (session) {
-      session.buffer.push(event);
+    const s = sessions.get(sessionId);
+    if (s) {
+      s.buffer.push(event);
     }
   });
 
@@ -155,12 +193,22 @@ app.post("/api/run", (req, res) => {
   res.json({ sessionId });
 });
 
+// 最近会话列表 — 供 cockpit 自动跟随 agent 驱动的端到端测试(逐轮展示)
+app.get("/api/sessions", (_req, res) => {
+  const list = [...sessions.entries()]
+    .map(([id, s]) => ({ id, status: s.status, startedAt: (s as { startedAt?: string }).startedAt ?? "", message: (s as { message?: string }).message ?? "" }))
+    .filter((s) => s.startedAt)
+    .sort((a, b) => (a.startedAt < b.startedAt ? 1 : -1))
+    .slice(0, 20);
+  res.json({ sessions: list, active: hasActiveSession() });
+});
+
 // 语音识别: 接收 WAV → 转发到本地 faster-whisper ASR (127.0.0.1:8765) → 返回 { text, error }
 app.post("/api/asr", express.raw({ type: "audio/*", limit: "50mb" }), async (req, res) => {
   const audio = req.body as Buffer;
   if (!audio || audio.length < 100) { res.status(400).json({ error: "empty audio" }); return; }
   try {
-    const r = await fetch("http://127.0.0.1:8765/asr", {
+    const r = await fetch(ASR_URL, {
       method: "POST",
       headers: { "Content-Type": "audio/wav" },
       body: new Uint8Array(audio),
@@ -238,30 +286,32 @@ app.get("/api/events/:sessionId", (req, res) => {
 });
 
 // Serve dashboard HTML
+// send 默认 dotfiles:"ignore" — 路径含点目录(如 D:\x\.zcode\workspace)时 sendFile 会被拒绝为 404, 故显式 allow
+const sendHtml = (res: Response, p: string) => res.sendFile(p, { dotfiles: "allow" });
 app.get("/", (_req, res) => {
-  const htmlPath = path.resolve("dashboard/index.html");
+  const htmlPath = path.join(E2E_ROOT, "dashboard/index.html");
   if (!fs.existsSync(htmlPath)) {
-    res.status(500).send("dashboard/index.html not found. Run from mcp-gateway root.");
+    res.status(404).send("dashboard/index.html not found.");
     return;
   }
-  res.sendFile(htmlPath);
+  sendHtml(res, htmlPath);
 });
 
 // 座舱智能体 App (点阵动画 + 全量状态)
 app.get("/cockpit", (_req, res) => {
-  const cockpitPath = path.resolve("dashboard/cockpit.html");
+  const cockpitPath = path.join(E2E_ROOT, "dashboard/cockpit.html");
   if (!fs.existsSync(cockpitPath)) {
-    res.status(500).send("dashboard/cockpit.html not found. Run from mcp-gateway root.");
+    res.status(404).send("dashboard/cockpit.html not found.");
     return;
   }
-  res.sendFile(cockpitPath);
+  sendHtml(res, cockpitPath);
 });
 
 // ---------------------------------------------------------------------------
 // Startup
 // ---------------------------------------------------------------------------
 
-const configState = { configPath: "", connector: null as McpConnector | null };
+const configState = { configPath: "", connector: null as McpConnector | null, connectPromise: null as Promise<void> | null };
 
 async function main(): Promise<void> {
   const { configPath, port } = parseArgs();
@@ -274,11 +324,16 @@ async function main(): Promise<void> {
   console.log(`[dashboard] Connecting to MCP servers: ${config.mcpServers.map((s) => s.name).join(", ")}`);
 
   const connector = new McpConnector(config.mcpServers);
-  await connector.connectAll();
   configState.connector = connector;
-
-  const toolCount = connector.getToolDefinitions().length;
-  console.log(`[dashboard] Ready — ${toolCount} tools available`);
+  // 车机离线时 connectAll 可能长时间重试 — 不阻塞 HTTP 服务, 后台连接; run 侧等待该 promise
+  const connectPromise = connector.connectAll();
+  configState.connectPromise = connectPromise;
+  connectPromise.then(() => {
+    const toolCount = connector.getToolDefinitions().length;
+    console.log(`[dashboard] MCP ready — ${toolCount} tools available`);
+  }).catch((err: unknown) => {
+    console.error(`[dashboard] MCP connect error: ${err instanceof Error ? err.message : String(err)}`);
+  });
 
   app.listen(port, () => {
     console.log(`[dashboard] MCP Gateway Dashboard running at http://localhost:${port}`);
