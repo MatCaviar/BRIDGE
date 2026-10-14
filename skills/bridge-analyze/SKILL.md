@@ -18,7 +18,7 @@ description: '分析应用源码、PRD、APK 或运行行为，产出上游智�
 只有 PRD（PDF/xlsx/CSV/文档）也能产出 MCP 协议表：
 
 1. **抽取**：xlsx 逐 sheet 转成表格逐行核对；PDF 先抽取文本与表格再判断成色——拿到的是明细（功能名/参数/类型/必填/取值范围/话术示例/错误码）还是仅范围清单。索引型 PRD 只有功能名和引用文件名，不要据此编造参数。
-2. **映射**：明细逐条映射 capability（参数、enum、min/max、required，话术示例进 `utterances`）；错误码表进 `toolContract.response.errorCodes`；契约头（版本/超时/client 包名）进 `toolContract.version/timeoutMs/clientPackage`；PRD 出处写 `sourceRef`。索引型 PRD（只有范围清单）同样产出**协议表草案**：可提取的技能/页面名逐条登记为 capability（`status:"broken"`、空 params、`description` 注明索引依据与引用文件），已确认的通道契约（工具名/extras/错误码）照常填写，未知项留空并进待补清单——骨架表让上游提前对齐工具面，不是编造 wire。
+2. **映射**：明细逐条映射 capability（参数、enum、min/max、required，话术示例进 `utterances`）；错误码表进 `toolContract.response.errorCodes`；契约头（版本/超时/client 包名）进 `toolContract.version/timeoutMs/clientPackage`；PRD 出处写 `sourceRef`。索引型 PRD（只有范围清单）同样产出**协议表草案**：可提取的技能/页面名逐条登记为 capability（`status:"broken"`、空 params、`description` 注明索引依据与引用文件），已确认的通道契约（工具名/extras/错误码）照常填写，未知项留空并进待补清单——骨架表让上游提前对齐工具面，不是编造 wire。**预填优先于留白**：能从功能语义或通道惯例安全推断的项直接预填并标 `presumed`（如页面技能话术"打开/关闭XX"、契约头 v1.0/5s、extras 通道字段）。索引型材料更要**经验补全**：依据车机语音领域经验大胆草拟，宁可被专家修正，也不要大范围空缺或"（无业务参数）"式占位——同类技能归并为通用 action + 枚举参数（如页面技能 `open_app(app_name)`，取值用 PRD 清单做 enum）、设置/查询类按同类技能惯例草拟参数与取值域、错误码按通道通用惯例预填（注明各 app 分配段待确认）。app 专属信息（client 包名）仍不得跨 app 套用。
 3. **交付**：PRD-only 没有执行链，不写 transport/mechanism，能力保持 `broken`；校验通过后用 `schema --format mcp --include-broken` 导出协议表草案。交付口径 = 协议表草案（能力标注待验证、参数待补）+ 待补明细清单（引用文件与待确认契约字段）；registry 与部署等执行链接入后再补——延后的只是 `registry.json` 产物本身，可视化照常默认交付（gen.mjs 的 registry 为可选参数，缺席如实展示）。可提取技能为零的 app 才降级为纯清单。
 
 E2E 用例可直接取各能力 `utterances` 作首批话术。
@@ -55,8 +55,9 @@ HTTP 与 Android 示例分别见 [channel-analysis](../../examples/channel-analy
 
 1. **逆向契约**：应用接口常在 AAR/jar 里（如 `libs/*.aar`）。解包取 `classes.jar`，用 `javap -p`（或解析 class 常量池）提取接口方法签名与 descriptor；AIDL 单方法接口事务码 = `FIRST_CALL_TRANSACTION + 方法声明序`。
 2. **线格式判断**：与执行器四种机制（`aidl` 单 JSON 串方法 / `execmd` (String JSON, Binder) 双参与单 string 回调 / `intent` / `media`）逐 parcel 段对照。匹配 → 生成 registry（必要时 `BRIDGE_ADAPTER_DIR` 提供接口源码）；不匹配（回调式多参、多字段回调、自定义 parcelable）→ 项目自持 HTTP 适配器，`transport` 指向它，不部署执行器 APK。
-3. **适配器形态**：只做协议转换——校验工具名后把 `arguments` 原样透传给应用入口，应用应答组装 `{code,message,data,extras}` 信封；对业务 action 透明，应用新增 action 无需改适配器。仅监听 `127.0.0.1`，宿主经 `adb forward` 访问。参考结构见套件外项目（逆向 AIDL + HTTP 桥 + 离线构建脚本）。
-4. **验证**：`call --analysis ... --name ... --args ...` 走与 MCP 完全相同的校验与响应路径，附非法参数与越界值用例；无设备时交付构建与部署手册，能力保持 `probe`/`broken`，并注明执行链出处（`sourceRef`）。
+3. **适配器形态**：只做协议转换——校验工具名后把 `arguments` 原样透传给应用入口，应用应答组装 `{code,message,data,extras}` 信封；对业务 action 透明，应用新增 action 无需改适配器。仅监听 `127.0.0.1`，宿主经 `adb forward` 访问。channelCall 平台类应用直接用套件 `channel-bridge/` 通用桥模板（targets.json 参数化多目标，离线构建）。
+4. **无源码应用（感知→行动→决策）**：车机已装但无源码的应用——`discover-device.mjs` adb 扫包+dumpsys 提取各 app 的 PROVIDE 通道服务（发现清单+自动生成 targets.json）→ 多目标桥按包名路由（channel 类 bind 统一契约服务，页面技能 `am start` 直达）→ `calibrate.mjs --analysis <产物>/analysis.json` 错误码驱动校准（1402 动作名/1403 参数名/1401 值域/1400 边界/1406 待端侧/0 转正），无歧义修正自动回写、命名类建议交人确认，复测收敛。
+5. **验证**：`call --analysis ... --name ... --args ...` 走与 MCP 完全相同的校验与响应路径，附非法参数与越界值用例；无设备时交付构建与部署手册，能力保持 `probe`/`broken`，并注明执行链出处（`sourceRef`）。
 
 ## 生成与验证
 
