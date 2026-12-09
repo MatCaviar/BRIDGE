@@ -12,7 +12,7 @@
  * 用法：node generation-rate.mjs <analysis.json> [<analysis.json> ...] [--json]
  */
 import { readFileSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { basename, dirname, resolve } from "node:path";
 
 const argv = process.argv.slice(2);
 const json = argv.includes("--json");
@@ -29,7 +29,8 @@ for (const file of files) {
   try { analysis = JSON.parse(readFileSync(file, "utf8")); }
   catch (e) { console.error(`读不了 ${file}: ${e.message}`); process.exit(1); }
   const caps = Array.isArray(analysis.capabilities) ? analysis.capabilities : [];
-  const label = `${basename(dirname(file))} (${analysis.app?.name ?? "?"})`;
+  // 先转成绝对路径再取目录名：传相对路径时 dirname 是 "."，标签就没有意义了
+  const label = `${basename(dirname(resolve(file)))} (${analysis.app?.name ?? "?"})`;
   const none = caps.filter((c) => c.implementation === "none");
   for (const c of caps) {
     if (c.implementation === "none" && c.status !== "broken") problems.push(`${label}: ${c.id} 标了 implementation:"none" 却不是 broken`);
