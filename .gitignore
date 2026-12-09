@@ -16,19 +16,11 @@ build/
 .mcp-pipeline/
 .claude-data/
 .claude/
-.superpowers-spb/
-.superpowers-spd/
-_sp_*/
-/mcp-*/
-_fix_review/
 *.log
 
 # Test / verification artifacts
 coverage/
 .vitest-cache/
-cli/_*_tmp/
-cli/_probe*
-cli/__realgen_v1__/
 
 # OS
 .DS_Store
@@ -49,7 +41,6 @@ cmd.json
 # 会话产物（本地备份/截图/probe 记录/运行期临时文件，不入库）
 .zcode/
 tmp/
-viz/.cmd.json
 viz/.e2e-config.yaml
 bridge-executor/local.properties
 

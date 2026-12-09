@@ -42,11 +42,11 @@ Recreate the complete reference figure from scratch as a 16:9 Simplified Chinese
 
 ## Deliverables
 
-- `imagegen-masters/*.en-imagegen.png`: English raster masters based on the selected ImageGen compositions.
-- `imagegen-masters/*.zh-CN-imagegen.png`: Simplified Chinese raster masters with KaiTi-style Chinese typography, based on the selected ImageGen compositions.
 - `imagegen-masters/bridge-figure-3-infrastructure-implementation-base-imagegen.png`: selected language-neutral Figure 3 ImageGen mother image before deterministic labels.
 - `imagegen-masters/bridge-figure-3-infrastructure-concept-a-imagegen.png`: retained alternate Figure 3 implementation-architecture concept.
-- `*.en.png` and `*.zh-CN.png`: explicit English and Simplified Chinese raster editions.
+- `*.zh-CN.png`: Simplified Chinese raster editions with KaiTi-style Chinese typography, based on the selected ImageGen compositions.
 - Unsuffixed `.png`: the English edition used as the default report/slide asset.
-- `*.en.svg` and `*.zh-CN.svg`: self-contained, full-color vector-path reproductions generated at 8-bit color precision, zero speckle filtering, one-level color separation, and no spline simplification. The SVGs contain paths rather than embedded raster images, so the Chinese edition does not depend on local font installation.
+- `*.zh-CN.svg`: self-contained, full-color vector-path reproductions generated at 8-bit color precision, zero speckle filtering, one-level color separation, and no spline simplification. The SVGs contain paths rather than embedded raster images, so the Chinese edition does not depend on local font installation.
 - Unsuffixed `.svg`: the English vector edition used as the default.
+
+Byte-identical copies are stored once. The `.en.png` / `.en.svg` editions duplicated the unsuffixed English files, and the `imagegen-masters/*.en-imagegen.png` / `*.zh-CN-imagegen.png` masters duplicated the corresponding `*.png` editions, so those names were removed.
